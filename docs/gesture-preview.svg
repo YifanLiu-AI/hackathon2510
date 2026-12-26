@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 310" role="img" aria-labelledby="title desc">
+<title id="title">WayToAGI Gesture Control: point, left click, right click</title>
+<desc id="desc">Index fingertip moves the cursor; thumb to middle fingertip triggers a left click; thumb to middle finger middle joint triggers a right click.</desc>
+<rect width="960" height="310" rx="25" fill="#09101c"/>
+<g font-family="system-ui, sans-serif">
+<text x="30" y="43" fill="#6cebd0" font-size="14" font-weight="700" letter-spacing="2">WAYTOAGI / GESTURE CONTROL</text>
+<text x="30" y="83" fill="#f4f8fd" font-size="32" font-weight="750">One hand, three actions.</text>
+<g fill="#132032" stroke="#2a4159">
+<rect x="28" y="107" width="290" height="175" rx="16"/><rect x="335" y="107" width="290" height="175" rx="16"/><rect x="642" y="107" width="290" height="175" rx="16"/>
+</g>
+<g fill="#f4f8fd" font-size="21" font-weight="700"><text x="50" y="216">Move</text><text x="357" y="216">Left click</text><text x="664" y="216">Right click</text></g>
+<g fill="#c0cddd" font-size="15"><text x="50" y="244">Track the index fingertip</text><text x="357" y="244">Thumb meets middle fingertip</text><text x="664" y="244">Thumb meets middle joint</text></g>
+<g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M55 161h84m-13-10 13 10-13 10" stroke="#6cebd0"/>
+<path d="M153 148v27l7-7 5 10 4-2-5-10 12-2z" stroke="#f4f8fd" stroke-width="2"/>
+<path d="M366 181l25-17 18-15m-16 32 16-17v-15" stroke="#7b9ab9"/>
+<path d="M673 181l24-17 22-2m-14 21 14-21 1-19" stroke="#7b9ab9"/>
+</g>
+<circle cx="61" cy="161" r="6" fill="#6cebd0"/><circle cx="409" cy="149" r="7" fill="#6cebd0"/><circle cx="719" cy="162" r="7" fill="#ffc87b"/>
+</g></svg>

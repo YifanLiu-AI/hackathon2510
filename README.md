@@ -1,29 +1,50 @@
-<div align="center">
-
 # WayToAGI Gesture Control
 
-面向桌面交互场景的实时手势控制系统
+**用普通摄像头，把一只手变成鼠标。** 食指移动光标，拇指碰中指的不同位置触发左键或右键。浏览器控制台显示手部关键点、点击反馈和帧率。
 
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![Backend](https://img.shields.io/badge/backend-Flask%20%2B%20Socket.IO-black.svg)](https://flask.palletsprojects.com/)
-[![Vision](https://img.shields.io/badge/vision-MediaPipe-00A67E.svg)](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)
-[![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF.svg)](https://github.com/sudo-yf/hackathon2510/actions)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/YifanLiu-AI/hackathon2510/actions/workflows/ci.yml/badge.svg)](https://github.com/YifanLiu-AI/hackathon2510/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-</div>
+![三种手势：移动、左键、右键](docs/gesture-preview.svg)
 
-## 项目简介
+## 30 秒先看效果
 
-WayToAGI Gesture Control 将摄像头手部追踪、手势识别、光标映射与 Web 可视化控制台整合为一个完整系统，适用于交互演示、无接触控制、课程实验与 Hackathon 原型验证。
+[下载离线交互演示](docs/demo.html)：在 GitHub 文件页点 **Download raw file**，然后用浏览器打开。拖动左侧模拟输入，看右侧光标如何移动；再试左右键按钮。**不需要安装、联网或摄像头，也不会动系统鼠标。** 演示使用合成关键点，不是真机实拍。
 
-## 核心亮点
+| 动作 | 手怎么动 |
+| --- | --- |
+| 移动 | 移动食指尖 |
+| 左键单击 | 拇指尖碰中指尖 |
+| 右键单击 | 拇指尖碰中指中节 |
 
-- 基于 MediaPipe Hands 的 21 点手部关键点跟踪
-- 非线性光标映射（中心稳态、边缘加速）
-- 手势点击触发（Left Click / Right Click）
-- Socket.IO 实时帧推送与状态同步
-- SQLite 参数持久化（平滑、灵敏度、边缘增益）
-- 支持 `DISABLE_MOUSE` 安全模式（仅演示，不注入系统鼠标）
+点击后先松开再捏合；保持同一个手势不会持续连点。光标映射加入了中心死区、平滑和边缘加速。
+
+## 本机上手
+
+需要摄像头、[uv](https://docs.astral.sh/uv/) 和桌面浏览器。以下以 macOS / Linux 终端为例：
+
+```bash
+git clone https://github.com/YifanLiu-AI/hackathon2510.git
+cd hackathon2510
+uv venv --python 3.12
+uv pip install -r pyproject.toml 'mediapipe==0.10.21'
+HOST=127.0.0.1 DISABLE_MOUSE=1 uv run --no-sync python app.py
+```
+
+1. 打开 [http://127.0.0.1:5000](http://127.0.0.1:5000)，在页面点 **启动摄像头**。
+2. 把一只手放进画面，确认能看到关键点。捏合一次，页面会显示点击反馈；系统鼠标不会动。
+3. 需要试系统鼠标时，再停止服务，用相同命令把 `DISABLE_MOUSE` 改成 `0`，重开摄像头后点击 **启用鼠标**。先在空白桌面试，结束时停用鼠标或停止摄像头。
+
+当前代码依赖旧的 `mp.solutions.hands` 接口，因此上面的安装命令固定了 MediaPipe 版本。若没有画面，先检查系统给终端或 Python 的摄像头权限、摄像头是否被占用；如果画面正常但系统鼠标不动，先确认已退出预览模式，macOS 再检查辅助功能权限。
+
+开发检查：
+
+```bash
+uv pip install pytest ruff
+uv run --no-sync python app.py doctor
+uv run --no-sync ruff check app.py src tests
+uv run --no-sync pytest -q
+```
 
 ## 系统架构
 
@@ -40,38 +61,9 @@ graph LR
     API --> Store[(SQLite Settings)]
 ```
 
-## 快速开始
-
-### 1. 安装依赖（uv）
-
-```bash
-uv sync
-cp .env.example .env
-```
-
-### 2. 启动服务
-
-```bash
-uv run python app.py
-```
-
-浏览器访问：[http://localhost:5000](http://localhost:5000)
-
-### 3. 质量检查
-
-```bash
-make lint
-make test
-make check
-```
-
-### 4. 运行前自检
-
-```bash
-make doctor
-```
-
 ## 容器部署
+
+首次试用建议本机运行。容器启动成功不代表它能访问宿主机摄像头或桌面。
 
 构建镜像：
 
@@ -103,7 +95,7 @@ docker compose up --build
 | `FRAME_FPS` | `30` | 视频帧率 |
 | `CORS_ORIGIN` | `*` | CORS 允许来源 |
 | `SETTINGS_DB_PATH` | `data/waytoagi.db` | SQLite 配置存储路径 |
-| `DISABLE_MOUSE` | `0` | 1 表示禁用系统鼠标注入 |
+| `DISABLE_MOUSE` | `0`（配置示例为 `1`） | `1` 仅显示识别结果，不注入系统鼠标操作 |
 
 ## HTTP API
 
@@ -128,6 +120,7 @@ hackathon2510/
 │   ├── config.py
 │   ├── settings_store.py
 │   └── static/
+├── docs/                  # 离线演示与手势预览图
 ├── tests/
 ├── Dockerfile
 ├── docker-compose.yml
