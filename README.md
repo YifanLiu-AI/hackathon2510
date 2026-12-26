@@ -129,6 +129,12 @@ hackathon2510/
 └── LICENSE
 ```
 
+## Hackathon origins
+
+This was my first hackathon project, built at WaytoAGI Guangzhou on October 26, 2025. Thanks to [@FILPPED-jin](https://github.com/FILPPED-jin), whose kindness and encouragement made it a great first experience.
+
+[View the original version](https://github.com/YifanLiu-AI/hackathon2510/tree/db4b539ff93be09cde3a4c23585e15519c6face0) · [Original web UI source](https://github.com/YifanLiu-AI/hackathon2510/blob/db4b539ff93be09cde3a4c23585e15519c6face0/static/index.html)
+
 ## 参考项目
 
 - [MediaPipe](https://github.com/google-ai-edge/mediapipe)
