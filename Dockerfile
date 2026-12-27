@@ -18,11 +18,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir uv
-COPY pyproject.toml README.md /app/
-RUN uv sync --no-dev
+RUN pip install --no-cache-dir uv==0.9.29
+COPY pyproject.toml uv.lock README.md /app/
+RUN uv sync --locked --no-dev
 
 COPY . /app
 EXPOSE 5000
 
-CMD ["uv", "run", "python", "app.py"]
+CMD ["uv", "run", "--locked", "python", "app.py"]

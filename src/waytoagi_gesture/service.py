@@ -9,6 +9,8 @@ import mediapipe as mp
 import numpy as np
 
 from .config import AppConfig
+from .mapping import follow, target
+from .settings_store import DEFAULT_SETTINGS, normalize
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +33,6 @@ class _PyAutoGuiBackend:
     def __init__(self):
         import pyautogui
 
-        pyautogui.FAILSAFE = False
         self._pyautogui = pyautogui
 
     def size(self):
@@ -65,18 +66,19 @@ class GestureControlService:
         self.state_lock = threading.Lock()
 
         self.mouse = self._build_mouse_backend()
+        self.mouse_available = not isinstance(self.mouse, _NoopMouseBackend)
         self.screen_w, self.screen_h = self.mouse.size()
 
         self.mouse_enabled = False
         self.flip_horizontal = True
 
-        self.power_factor = 2.0
-        self.edge_boost = 1.5
+        self.power_factor = DEFAULT_SETTINGS["power_factor"]
+        self.edge_boost = DEFAULT_SETTINGS["edge_boost"]
         self.dead_zone = 0.05
 
         self.cursor_x = None
         self.cursor_y = None
-        self.smoothing_alpha = 0.3
+        self.smoothing_alpha = DEFAULT_SETTINGS["smoothing"]
 
         self.last_gesture = None
         self.gesture_cooldown = 0.3
@@ -98,14 +100,18 @@ class GestureControlService:
             "edge_boost": self.edge_boost,
         }
 
-    def apply_settings(self, smoothing: float | None = None, power_factor: float | None = None, edge_boost: float | None = None):
+    def apply_settings(
+        self,
+        smoothing: float | None = None,
+        power_factor: float | None = None,
+        edge_boost: float | None = None,
+    ):
+        request = {"smoothing": smoothing, "power_factor": power_factor, "edge_boost": edge_boost}
+        values = normalize({key: value for key, value in request.items() if value is not None})
         with self.state_lock:
-            if smoothing is not None:
-                self.smoothing_alpha = max(0.1, min(0.9, float(smoothing)))
-            if power_factor is not None:
-                self.power_factor = max(1.0, min(3.0, float(power_factor)))
-            if edge_boost is not None:
-                self.edge_boost = max(1.0, min(3.0, float(edge_boost)))
+            self.smoothing_alpha = values.get("smoothing", self.smoothing_alpha)
+            self.power_factor = values.get("power_factor", self.power_factor)
+            self.edge_boost = values.get("edge_boost", self.edge_boost)
 
     def _build_mouse_backend(self):
         if self.config.disable_mouse:
@@ -257,29 +263,19 @@ class GestureControlService:
         return np.sqrt((point1.x - point2.x) ** 2 + (point1.y - point2.y) ** 2)
 
     def update_mouse_position_advanced(self, finger_tip):
-        centered_x = finger_tip.x - 0.5
-        centered_y = finger_tip.y - 0.5
-        distance = np.sqrt(centered_x ** 2 + centered_y ** 2)
-
-        if distance < self.dead_zone:
+        goal = target(
+            finger_tip.x,
+            finger_tip.y,
+            self.screen_w,
+            self.screen_h,
+            self.power_factor,
+            self.edge_boost,
+            self.dead_zone,
+        )
+        if goal is None:
             return
-
-        if distance < 0.3:
-            factor = np.power(distance / 0.3, self.power_factor)
-        else:
-            factor = 1.0 + (distance - 0.3) * self.edge_boost
-
-        mapped_x = max(0, min(1, 0.5 + centered_x * factor))
-        mapped_y = max(0, min(1, 0.5 + centered_y * factor))
-
-        target_x = int(mapped_x * self.screen_w)
-        target_y = int(mapped_y * self.screen_h)
-
-        if self.cursor_x is None:
-            self.cursor_x, self.cursor_y = target_x, target_y
-        else:
-            self.cursor_x = int(self.cursor_x + self.smoothing_alpha * (target_x - self.cursor_x))
-            self.cursor_y = int(self.cursor_y + self.smoothing_alpha * (target_y - self.cursor_y))
+        last = None if self.cursor_x is None else (self.cursor_x, self.cursor_y)
+        self.cursor_x, self.cursor_y = follow(last, goal, self.smoothing_alpha)
 
         try:
             self.mouse.move_to(self.cursor_x, self.cursor_y)

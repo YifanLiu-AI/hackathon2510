@@ -1,150 +1,72 @@
-<div align="center">
+# WayToAGI · 手势控制
 
-# WayToAGI Gesture Control
+**抬手指向屏幕上的一个按钮，光标却在边缘抖个不停？** 先用鼠标或手指画个 8，看看哪种速度既跟手又能停稳。找到合适的设置，再接上摄像头，用食指移动光标。
 
-面向桌面交互场景的实时手势控制系统
+[![CI](https://github.com/YifanLiu-AI/hackathon2510/actions/workflows/ci.yml/badge.svg)](https://github.com/YifanLiu-AI/hackathon2510/actions/workflows/ci.yml) [![Offline HTML](docs/badges/portable.svg)](src/waytoagi_gesture/static/gesture_config.html) [![Python 3.10–3.12](docs/badges/python.svg)](pyproject.toml) [![MIT](docs/badges/license.svg)](LICENSE)
 
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![Backend](https://img.shields.io/badge/backend-Flask%20%2B%20Socket.IO-black.svg)](https://flask.palletsprojects.com/)
-[![Vision](https://img.shields.io/badge/vision-MediaPipe-00A67E.svg)](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)
-[![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF.svg)](https://github.com/sudo-yf/hackathon2510/actions)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+**[下载手势练习台](https://github.com/YifanLiu-AI/hackathon2510/raw/refs/heads/main/src/waytoagi_gesture/static/gesture_config.html)** · [使用摄像头](#用手势操作) · [复现与开发](docs/REPRODUCE.md) · [项目需求](docs/PRD.md)
 
-</div>
+[![画个 8 时，橙色虚线代表指尖，绿色实线是光标。默认设置下，从一次大幅移动到接近目标需要 9 帧。](docs/demos/practice.svg)](src/waytoagi_gesture/static/gesture_config.html)
 
-## 项目简介
+## 先试一条轨迹
 
-WayToAGI Gesture Control 将摄像头手部追踪、手势识别、光标映射与 Web 可视化控制台整合为一个完整系统，适用于交互演示、无接触控制、课程实验与 Hackathon 原型验证。
+1. 保存 `gesture_config.html`，直接用浏览器打开。练习台可以断网使用，无需安装 Python。点「播放」，看绿色光标跟随橙色指尖。
+2. 切换「稳一点」和「快一点」，比较同一条线的转弯和收尾。还可以在画板上按住拖动，松手后用进度条逐帧看。
+3. 选「试试四边」，把「边缘加速」从 1.5 调到 3.0。指尖停在画面宽度的 88% 时，目标位置从 **92.5%** 移到 **97.1%**。
+4. 点「下载设置」。下一次把文件导入练习台，就能继续调。文件里只有三个数字，手绘轨迹随页面关闭而消失。
 
-## 核心亮点
+| 我想要的手感 | 跟随速度 | 停住时的抖动 | 跟上目标 |
+|---|---:|---:|---:|
+| 稳一点 | 0.1 | 1.6 像素 | 30 帧 |
+| 平衡 | 0.3 | 4.6 像素 | 9 帧 |
+| 快一点 | 0.7 | 11.6 像素 | 3 帧 |
 
-- 基于 MediaPipe Hands 的 21 点手部关键点跟踪
-- 非线性光标映射（中心稳态、边缘加速）
-- 手势点击触发（Left Click / Right Click）
-- Socket.IO 实时帧推送与状态同步
-- SQLite 参数持久化（平滑、灵敏度、边缘增益）
-- 支持 `DISABLE_MOUSE` 安全模式（仅演示，不注入系统鼠标）
+这些数字来自练习台内置的三组固定动作，用来比较设置。模拟画面为 1280 × 720，每秒 30 帧。测量从指尖坐标开始，摄像头和手部识别的耗时需要单独测量。[查看测量方法](docs/REPRODUCE.md#三项手感指标)
 
-## 系统架构
+## 用手势操作
 
-```mermaid
-graph LR
-    Camera[Camera] --> Vision[MediaPipe Hands]
-    Vision --> Engine[Gesture Engine]
-    Engine --> Mapping[Cursor Mapping]
-    Engine --> Click[Click Detection]
-    Mapping --> Mouse[Mouse Backend]
-    Engine --> Stream[Socket.IO Stream]
-    Stream --> Dashboard[Web Dashboard]
-    Dashboard --> API[Flask API]
-    API --> Store[(SQLite Settings)]
-```
-
-## 快速开始
-
-### 1. 安装依赖（uv）
+准备一台有摄像头的电脑、Git 和 [uv](https://docs.astral.sh/uv/)。首次启动建议用 Python 3.11。先在控制台看手势反馈，保持系统鼠标关闭。
 
 ```bash
-uv sync
-cp .env.example .env
+git clone https://github.com/YifanLiu-AI/hackathon2510.git
+cd hackathon2510
+uv sync --locked --python 3.11
+uv run --locked --python 3.11 python app.py doctor
 ```
 
-### 2. 启动服务
+[uv.lock](uv.lock) 已固定摄像头所用的 [MediaPipe Hands](https://github.com/google-ai-edge/mediapipe/blob/v0.10.21/mediapipe/python/solutions/hands.py) 与 OpenCV。默认只在本机打开，鼠标控制默认关闭。在 macOS 或 Linux 上运行以下命令。Windows 请看 [PowerShell 示例](docs/REPRODUCE.md#摄像头控制台)。
 
 ```bash
-uv run python app.py
+HOST=127.0.0.1 CORS_ORIGIN=http://127.0.0.1:5000 DISABLE_MOUSE=1 uv run --locked --python 3.11 python app.py
 ```
 
-浏览器访问：[http://localhost:5000](http://localhost:5000)
+打开 [本机控制台](http://127.0.0.1:5000)，点「手势练习台」。导入刚才保存的设置，再点「应用到控制台」。返回控制台后，点「启动摄像头」。
 
-### 3. 质量检查
+| 手势 | 作用 |
+|---|---|
+| 食指指尖移动 | 决定光标位置，移进中心虚线圈时光标停留 |
+| 拇指轻碰中指指尖，再分开 | 左键 |
+| 拇指轻碰中指中间的关节，再分开 | 右键 |
+
+`DISABLE_MOUSE=1` 时只演示手势。准备好使用系统鼠标后，先停止摄像头和服务，按[运行说明](docs/REPRODUCE.md#摄像头控制台)单独启用。练习台始终只在画板内显示光标。
+
+## 复查设置或参与开发
+
+已经下载源码？用标准库就能检查[这份偏稳的设置](examples/steady.json)，无需安装相机依赖。
 
 ```bash
-make lint
-make test
-make check
+python3 -B app.py profile examples/steady.json
 ```
 
-### 4. 运行前自检
+预期输出为 `{"edge_boost": 1.5, "power_factor": 2.0, "smoothing": 0.1}`。要一起核对单文件页面、示意图、配置保存和回放结果，准备 Python 3.10–3.12 与 Node.js 22+ 后执行 `python3 -B scripts/test.py`。
 
-```bash
-make doctor
-```
+| 目录 | 用途 |
+|---|---|
+| [practice/](src/waytoagi_gesture/practice/) | 练习台界面、三条样例轨迹和手感测量 |
+| [static/](src/waytoagi_gesture/static/) | 单文件练习台和摄像头控制台 |
+| [mapping.py](src/waytoagi_gesture/mapping.py) | 真实服务使用的指尖映射与平滑计算 |
+| [scripts/](scripts/) | 重建页面、更新示意图、测试和打包 |
+| [tests/](tests/) | 浏览器模型与 Python 逐帧对照、SQLite 和 HTTP 测试 |
+| [复现指南](docs/REPRODUCE.md) | 环境变量、API、容器、诊断和发布包 |
 
-## 容器部署
-
-构建镜像：
-
-```bash
-make docker-build
-```
-
-运行容器：
-
-```bash
-make docker-run
-```
-
-或使用 Compose：
-
-```bash
-docker compose up --build
-```
-
-## 运行配置
-
-| 环境变量 | 默认值 | 说明 |
-|---|---|---|
-| `HOST` | `0.0.0.0` | 服务监听地址 |
-| `PORT` | `5000` | 服务端口 |
-| `CAMERA_INDEX` | `0` | 摄像头索引 |
-| `FRAME_WIDTH` | `1280` | 视频宽度 |
-| `FRAME_HEIGHT` | `720` | 视频高度 |
-| `FRAME_FPS` | `30` | 视频帧率 |
-| `CORS_ORIGIN` | `*` | CORS 允许来源 |
-| `SETTINGS_DB_PATH` | `data/waytoagi.db` | SQLite 配置存储路径 |
-| `DISABLE_MOUSE` | `0` | 1 表示禁用系统鼠标注入 |
-
-## HTTP API
-
-| Method | Path | 说明 |
-|---|---|---|
-| `GET` | `/healthz` | 健康状态与运行状态 |
-| `GET` | `/api/settings` | 读取参数 |
-| `POST` | `/api/settings` | 更新参数 |
-| `POST` | `/api/camera/start` | 启动摄像头线程 |
-| `POST` | `/api/camera/stop` | 停止摄像头线程 |
-| `POST` | `/api/mouse/toggle` | 切换鼠标控制开关 |
-| `POST` | `/api/settings/flip` | 切换画面镜像 |
-
-## 目录结构
-
-```text
-hackathon2510/
-├── app.py
-├── src/waytoagi_gesture/
-│   ├── web.py
-│   ├── service.py
-│   ├── config.py
-│   ├── settings_store.py
-│   └── static/
-├── tests/
-├── Dockerfile
-├── docker-compose.yml
-├── Makefile
-├── pyproject.toml
-└── LICENSE
-```
-
-## 参考项目
-
-- [MediaPipe](https://github.com/google-ai-edge/mediapipe)
-- [OpenCV](https://github.com/opencv/opencv)
-- [Flask](https://github.com/pallets/flask)
-- [Flask-SocketIO](https://github.com/miguelgrinberg/Flask-SocketIO)
-
-## 发布打包
-
-```bash
-make release-bundle
-```
+摄像头模式使用 [MediaPipe Hands](https://github.com/google-ai-edge/mediapipe) 跟踪手部 21 个关键点，[OpenCV](https://github.com/opencv/opencv) 处理画面，[Flask](https://github.com/pallets/flask) 和 [Flask-SocketIO](https://github.com/miguelgrinberg/Flask-SocketIO) 负责控制台。代码以 [MIT](LICENSE) 许可提供。

@@ -1,31 +1,32 @@
 import os
-from dataclasses import dataclass
+import secrets
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
 class AppConfig:
-    host: str = "0.0.0.0"
+    host: str = "127.0.0.1"
     port: int = 5000
-    secret_key: str = "gesture_control_v2_0"
+    secret_key: str = field(default_factory=lambda: secrets.token_hex(32), repr=False)
     camera_index: int = 0
     frame_width: int = 1280
     frame_height: int = 720
     frame_fps: int = 30
-    cors_origin: str = "*"
-    disable_mouse: bool = False
+    cors_origin: str = ""
+    disable_mouse: bool = True
     settings_db_path: str = "data/waytoagi.db"
 
     @classmethod
     def from_env(cls) -> "AppConfig":
         return cls(
-            host=os.getenv("HOST", "0.0.0.0"),
+            host=os.getenv("HOST", "127.0.0.1"),
             port=int(os.getenv("PORT", "5000")),
-            secret_key=os.getenv("SECRET_KEY", "gesture_control_v2_0"),
+            secret_key=os.getenv("SECRET_KEY") or secrets.token_hex(32),
             camera_index=int(os.getenv("CAMERA_INDEX", "0")),
             frame_width=int(os.getenv("FRAME_WIDTH", "1280")),
             frame_height=int(os.getenv("FRAME_HEIGHT", "720")),
             frame_fps=int(os.getenv("FRAME_FPS", "30")),
-            cors_origin=os.getenv("CORS_ORIGIN", "*"),
-            disable_mouse=os.getenv("DISABLE_MOUSE", "0") in {"1", "true", "True"},
+            cors_origin=os.getenv("CORS_ORIGIN", ""),
+            disable_mouse=os.getenv("DISABLE_MOUSE", "1").lower() not in {"0", "false"},
             settings_db_path=os.getenv("SETTINGS_DB_PATH", "data/waytoagi.db"),
         )

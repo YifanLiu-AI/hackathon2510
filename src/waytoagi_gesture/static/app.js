@@ -53,19 +53,9 @@ function applySettingsToUI(settings) {
     elements.smoothing.value = settings.smoothing;
     elements.powerFactor.value = settings.power_factor;
     elements.edgeBoost.value = settings.edge_boost;
-    elements.smoothingValue.textContent = Number(settings.smoothing).toFixed(1);
-    elements.powerValue.textContent = Number(settings.power_factor).toFixed(1);
-    elements.edgeValue.textContent = Number(settings.edge_boost).toFixed(1);
-}
-
-function debounce(fn, wait = 120) {
-    let timer = null;
-    return (...args) => {
-        if (timer) {
-            clearTimeout(timer);
-        }
-        timer = setTimeout(() => fn(...args), wait);
-    };
+    elements.smoothingValue.textContent = Number(settings.smoothing).toFixed(2);
+    elements.powerValue.textContent = Number(settings.power_factor).toFixed(2);
+    elements.edgeValue.textContent = Number(settings.edge_boost).toFixed(2);
 }
 
 socket.on('connect', () => {
@@ -105,9 +95,11 @@ async function toggleCamera() {
             elements.btnCamera.className = 'btn btn-primary';
             elements.btnMouse.disabled = true;
             elements.statusCamera.className = 'status-dot inactive';
-            if (state.mouseEnabled) {
-                await toggleMouse();
-            }
+            state.mouseEnabled = false;
+            elements.btnMouse.textContent = '🖱️ 启用鼠标';
+            elements.btnMouse.className = 'btn btn-secondary';
+            elements.statusMouse.className = 'status-dot inactive';
+            elements.gestureHint.style.display = 'none';
         } catch (error) {
             console.error('停止摄像头失败:', error);
         }
@@ -126,7 +118,8 @@ async function toggleCamera() {
         state.cameraRunning = true;
         elements.btnCamera.textContent = '⏹️ 停止摄像头';
         elements.btnCamera.className = 'btn btn-danger';
-        elements.btnMouse.disabled = false;
+        elements.btnMouse.disabled = !result.mouse_available;
+        elements.btnMouse.textContent = result.mouse_available ? '🖱️ 启用鼠标' : '仅演示手势';
         elements.statusCamera.className = 'status-dot active';
         hideLoading();
     } catch (error) {
@@ -219,30 +212,31 @@ function hideLoading() {
     elements.loading.style.display = 'none';
 }
 
-const persistSetting = debounce(async (payload) => {
-    try {
-        await api.updateSettings(payload);
-    } catch (error) {
-        console.error('更新设置失败:', error);
-    }
-}, 150);
+const savedState = document.getElementById('savedState');
+const retry = document.getElementById('saveAgain');
+const writer = createSettingsWriter(api.updateSettings, (state, message) => {
+    retry.hidden = state !== 'error';
+    savedState.textContent = state === 'saved' ? '已保存' :
+        state === 'saving' ? '正在保存…' : '未保存。' + message;
+});
+retry.onclick = writer.flush;
 
 elements.smoothing.addEventListener('input', (e) => {
     const value = parseFloat(e.target.value);
-    elements.smoothingValue.textContent = value.toFixed(1);
-    persistSetting({ smoothing: value });
+    elements.smoothingValue.textContent = value.toFixed(2);
+    writer.change({ smoothing: value });
 });
 
 elements.powerFactor.addEventListener('input', (e) => {
     const value = parseFloat(e.target.value);
-    elements.powerValue.textContent = value.toFixed(1);
-    persistSetting({ power_factor: value });
+    elements.powerValue.textContent = value.toFixed(2);
+    writer.change({ power_factor: value });
 });
 
 elements.edgeBoost.addEventListener('input', (e) => {
     const value = parseFloat(e.target.value);
-    elements.edgeValue.textContent = value.toFixed(1);
-    persistSetting({ edge_boost: value });
+    elements.edgeValue.textContent = value.toFixed(2);
+    writer.change({ edge_boost: value });
 });
 
 const style = document.createElement('style');
@@ -261,6 +255,8 @@ style.textContent = `
 document.head.appendChild(style);
 
 document.addEventListener('keydown', (e) => {
+    if (e.repeat || e.target.isContentEditable || e.target.matches?.('input, textarea, select')) return;
+    if (window.getSelection()?.toString()) return;
     if ((e.ctrlKey || e.metaKey) && e.key === 'm') {
         e.preventDefault();
         if (state.cameraRunning && !elements.btnMouse.disabled) {
@@ -284,13 +280,25 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-(async () => {
+let loadNumber = 0;
+async function refreshSettings() {
+    if (writer.dirty()) return;
+    const version = writer.version();
+    const number = ++loadNumber;
     try {
         const response = await api.getSettings();
-        if (response.success && response.settings) {
+        if (response.success && number === loadNumber && writer.version() === version) {
             applySettingsToUI(response.settings);
+            savedState.textContent = '已同步控制台设置';
         }
     } catch (error) {
-        console.error('加载配置失败:', error);
+        if (number === loadNumber && writer.version() === version) {
+            savedState.textContent = '无法读取设置，请检查本机服务。';
+        }
     }
-})();
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshSettings();
+});
+refreshSettings();

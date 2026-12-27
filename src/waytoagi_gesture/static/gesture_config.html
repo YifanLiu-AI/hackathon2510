@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>手势练习台 · WayToAGI</title>
+  <style>
+:root {
+  --ink: #162e2e;
+  --soft: #536b68;
+  --accent: #006957;
+  --line: #d9e4df;
+  --paper: #fff;
+  color: var(--ink);
+  background: #f3f6f3;
+  font: 16px/1.55 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p { margin: 0 }
+button, input { font: inherit }
+[hidden] { display: none !important }
+button, summary { cursor: pointer }
+button {
+  padding: 8px 14px;
+  min-height: 40px;
+  font-size: .9rem;
+  line-height: 1.35;
+  font-weight: 580;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #ccd9d6;
+  border-radius: 10px;
+}
+button:hover { background: #e8f2ee; border-color: #9caeaa }
+button:focus-visible, input:focus-visible, summary:focus-visible {
+  outline: 3px solid #127cc5;
+  outline-offset: 3px;
+}
+button:disabled { opacity: .6; cursor: default }
+button.primary { background: var(--accent); border-color: var(--accent); color: white }
+button.primary:hover { background: #005243 }
+button.link { padding: 0 4px; color: var(--accent); background: none; border: none; font-size: .84rem }
+button.link:hover { text-decoration: underline }
+input[type=range] { margin: 0; width: 100%; min-width: 0; cursor: pointer; accent-color: var(--accent); height: 28px }
+.wrap { width: min(1140px, 100% - 64px); margin-inline: auto }
+.mast { background: #fff; border-bottom: 1px solid var(--line) }
+.line, .brand, .local, .legend, .field-caption, .player, .group, .files, #online {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.line, .field-caption { justify-content: space-between; flex-wrap: wrap }
+.mast .line { min-height: 68px; padding-block: 9px }
+.brand { font-size: 1.12rem; letter-spacing: -.01em; font-weight: 740 }
+.brand span { color: var(--soft); font-size: .92rem; font-weight: 480 }
+.local { font-size: .8rem; font-weight: 580; color: var(--accent); gap: 8px }
+.local span { width: 7px; height: 7px; border-radius: 50%; background: #128165 }
+.intro { margin: 32px 0 22px }
+h1 { font-size: clamp(1.8rem, 4vw, 2.45rem); line-height: 1.3; letter-spacing: -.02em }
+h2 { font-size: 1.16rem; font-weight: 690 }
+h3 { font-size: .93rem; font-weight: 510 }
+.intro p { color: var(--soft); margin-top: 7px }
+.workbench { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(306px, 1fr); gap: 20px }
+.card { min-width: 0; border: 1px solid var(--line); border-radius: 21px; background: white; padding: 21px 24px }
+.head { min-height: 40px; margin-bottom: 15px }
+.group { flex-wrap: wrap; gap: 4px; background: #eef3f0; border-radius: 11px; padding: 4px }
+.group button { border: 0; min-height: 34px; padding: 7px 12px; border-radius: 8px; background: none; color: var(--soft); font-size: .84rem }
+.group button[aria-pressed=true] { color: var(--accent); background: white; box-shadow: 0 1px 4px #1029271a }
+.group button:hover { color: var(--ink) }
+.presets button, .files button, #online button { flex: 1 }
+.field { background: #102927; color: #d8efea; border-radius: 14px; overflow: hidden }
+.legend, .field-caption { font-size: .79rem; color: #bcdbd3; padding: 12px 16px; gap: 8px 14px; flex-wrap: wrap }
+.legend { color: white; padding-bottom: 0 }
+.field-caption { padding-top: 0 }
+.key { display: inline-flex; align-items: center; gap: 7px }
+.key::before { content: ""; width: 21px; border-top: 3px solid #73f0cd }
+.raw::before { border-top-color: #ffa965; border-top-style: dashed }
+#position { margin-left: auto; color: #c7e1da; font-variant-numeric: tabular-nums }
+#pad { display: block; width: 100%; aspect-ratio: 16 / 9; cursor: crosshair; touch-action: none; user-select: none }
+.player { margin-top: 16px; flex-wrap: wrap }
+#play { min-width: 72px }
+#speed { min-width: 53px; padding-inline: 8px; font-variant-numeric: tabular-nums }
+#seek { flex: 1 1 80px }
+#time { font-size: .84rem; color: var(--soft); min-width: 90px; text-align: center }
+.tip, .control p, #message, .note, .metrics p, details, footer { color: var(--soft); font-size: .84rem }
+.tip { margin-top: 12px }
+.control { margin-block: 22px }
+.control label { font-size: .96rem; font-weight: 600 }
+output, .metrics strong, #frame { font-variant-numeric: tabular-nums }
+.control output { font-size: .93rem; background: #e8f4ed; color: var(--accent); padding: 1px 9px; border-radius: 6px; font-weight: 650 }
+.control input { display: block; margin: 4px 0 2px }
+.files { margin-top: 24px }
+#online { margin-top: 10px }
+#online button { padding-inline: 4px; font-size: .82rem }
+#message { margin-top: 11px; overflow-wrap: anywhere }
+#message.error { color: #9a3022 }
+.probes { margin-top: 20px }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: 18px 20px }
+.metrics > div { padding-inline: 24px; font-size: .88rem; color: var(--soft) }
+.metrics > div + div { border-left: 1px solid var(--line) }
+.metrics > div:first-child { padding-left: 0 }
+.metrics > div:last-child { padding-right: 0 }
+.metrics strong { font-size: 1.95rem; line-height: 1.7; color: var(--ink); font-weight: 640 }
+details { border-top: 1px solid var(--line); padding-top: 15px }
+summary { color: var(--accent); font-weight: 540 }
+details p { margin-top: 10px }
+details ul { padding-left: 22px }
+footer { padding: 18px 0 34px; text-align: center }
+@media (max-width: 980px) {
+  .wrap { width: min(100% - 36px, 1140px) }
+  .card { padding: 18px }
+  .workbench { gap: 12px }
+  .field-caption { font-size: .76rem }
+  .probes { margin-top: 12px }
+  .group button { padding-inline: 9px }
+  .metrics > div { padding-inline: 16px }
+}
+@media (max-width: 810px) {
+  .workbench { grid-template-columns: minmax(0, 1fr) }
+  .settings .control { margin-block: 15px }
+  .settings .head { margin-bottom: 8px }
+  .wrap { max-width: 710px }
+  .files { margin-top: 18px }
+  .intro { margin-block: 20px }
+}
+@media (max-width: 550px) {
+  .wrap { width: calc(100% - 24px) }
+  .mast .line { min-height: 56px }
+  .brand { font-size: 1rem; gap: 8px }
+  .brand span { display: none }
+  .brand svg { width: 29px; height: 29px }
+  .intro p { font-size: .92rem }
+  .card { padding: 13px 14px 16px; border-radius: 15px }
+  .board .head { margin-bottom: 12px }
+  .board .group { width: 100% }
+  .group button { flex: 1; padding: 6px 5px; white-space: nowrap; font-size: .8rem }
+  .legend, .field-caption { font-size: .72rem; gap: 4px 10px; padding-inline: 10px }
+  #frame { display: none }
+  .player { gap: 7px }
+  #play { min-width: 50px; padding-inline: 9px }
+  #speed { min-width: 44px; font-size: .82rem }
+  #seek { flex-basis: 38px }
+  #time { font-size: .76rem; min-width: 0 }
+  .metrics { grid-template-columns: 1fr; margin-block: 10px }
+  .metrics > div { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: 0 6px; padding: 7px 0 }
+  .metrics > div + div { border: 0; border-top: 1px solid var(--line) }
+  .metrics strong { font-size: 1.42rem }
+  .metrics p { grid-column: 1 / -1 }
+  .note { font-size: .76rem }
+  .probes .line { gap: 4px }
+  .tip { margin-top: 8px }
+}
+</style>
+</head>
+<body>
+<header class="mast">
+  <div class="wrap line">
+    <strong class="brand">
+      <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect width="36" height="36" rx="11" fill="#104c47"/>
+        <path d="M7 21C8 32 26 9 28 17S23 27 18 18S9 8 8 13" stroke="#84edd3" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="8" cy="13" r="3.3" fill="#ffbd79"/>
+      </svg>
+      WayToAGI <span>Gesture Control</span>
+    </strong>
+    <div class="local"><span></span>无需摄像头</div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <h1>手势练习台</h1>
+    <p>在画板上拖出一条线，看看光标怎么跟。觉得太抖就调稳一点，跟不上手就调快一点。</p>
+  </div>
+  <noscript>请在浏览器中启用 JavaScript，才能播放轨迹和调整设置。</noscript>
+  <div class="workbench">
+    <section class="card board" aria-labelledby="demo-title">
+      <div class="line head">
+        <h2 id="demo-title">轨迹回放</h2>
+        <div class="group" id="routes" role="group" aria-label="选择动作">
+          <button data-route="loops" aria-pressed="true">画个 8</button>
+          <button data-route="stop" aria-pressed="false">移到停稳</button>
+          <button data-route="edges" aria-pressed="false">试试四边</button>
+          <button data-route="custom" aria-pressed="false" hidden>我的轨迹</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="legend">
+          <span class="key raw">指尖</span>
+          <span class="key path">光标</span>
+          <span id="position">1280 × 720</span>
+        </div>
+        <svg id="pad" viewBox="0 0 1280 720" role="img" aria-label="指尖与光标的轨迹。拖动画板可以试画一条线，也可以用上方按钮选择示例。">
+          <defs>
+            <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse" x="16" y="24">
+              <circle cx="2" cy="2" r="1.7" fill="#42615d"/>
+            </pattern>
+          </defs>
+          <rect width="1280" height="720" fill="url(#grid)"/>
+          <path d="M0 360H1280M640 0V720" stroke="#284846" stroke-width="1.5"/>
+          <ellipse cx="640" cy="360" rx="64" ry="36" fill="#b6dcd4" fill-opacity=".08" stroke="#6a8d89" stroke-width="2.5" stroke-dasharray="6 7"/>
+          <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <polyline id="ghost" stroke="#476561" stroke-width="4" stroke-dasharray="6 13"/>
+            <polyline id="finger" stroke="#ffa965" stroke-width="5" stroke-dasharray="11 12"/>
+            <polyline id="cursor" stroke="#73f0cd" stroke-width="7"/>
+          </g>
+          <circle id="dot" r="12" fill="#ffa965" stroke="#102927" stroke-width="4"/>
+          <g id="pin" transform="translate(640 360)">
+            <circle r="25" fill="#73f0cd" fill-opacity=".18"/>
+            <path d="M0 0L12 38L18 23L36 19Z" fill="#d5fff4" stroke="#155b4c" stroke-width="3.5" stroke-linejoin="round"/>
+          </g>
+        </svg>
+        <div class="field-caption"><span id="hint">按住并拖动，画一条自己的轨迹</span><span id="frame">30 帧/秒</span></div>
+      </div>
+      <div class="player">
+        <button id="play" class="primary" type="button">播放</button>
+        <input id="seek" type="range" aria-label="逐帧查看" min="0" max="180" value="180">
+        <output id="time" for="seek">6.0 / 6.0 秒</output>
+        <button id="speed" aria-label="切换回放速度" type="button">1×</button>
+      </div>
+      <p id="tip" class="tip">光标在中心虚线圈内停住，移出后继续跟随。</p>
+    </section>
+
+    <aside class="card settings" aria-labelledby="tune-title">
+      <div class="line head">
+        <h2 id="tune-title">调手感</h2>
+        <button type="button" id="reset" class="link">恢复默认</button>
+      </div>
+      <div class="group presets" role="group" aria-label="跟随预设">
+        <button data-k="0.1" aria-pressed="false">稳一点</button>
+        <button data-k="0.3" aria-pressed="true">平衡</button>
+        <button data-k="0.7" aria-pressed="false">快一点</button>
+      </div>
+      <div class="control">
+        <div class="line"><label for="smoothing">跟随速度</label><output for="smoothing" id="v-smoothing">0.3</output></div>
+        <input type="range" id="smoothing" min="0.1" max="0.9" step="any" value="0.3">
+        <p>越大越快，也更容易跟着手抖。</p>
+      </div>
+      <div class="control">
+        <div class="line"><label for="power_factor">中心增稳</label><output for="power_factor" id="v-power_factor">2.0</output></div>
+        <input type="range" id="power_factor" min="1" max="3" step="any" value="2">
+        <p>越大，靠近画面中心时移动越细。</p>
+      </div>
+      <div class="control">
+        <div class="line"><label for="edge_boost">边缘加速</label><output for="edge_boost" id="v-edge_boost">1.5</output></div>
+        <input type="range" id="edge_boost" min="1" max="3" step="any" value="1.5">
+        <p>够不到屏幕四边时，试着调高一点。</p>
+      </div>
+      <div class="files">
+        <button id="save" type="button" class="primary">下载设置</button>
+        <button id="open" type="button">导入设置</button>
+        <input type="file" id="file" hidden accept=".json,application/json">
+      </div>
+      <div id="online" hidden>
+        <button id="read" type="button">读控制台设置</button>
+        <button id="apply" type="button">应用到控制台</button>
+      </div>
+      <p id="message" role="status" aria-live="polite">设置文件只包含上面三个数字。</p>
+    </aside>
+  </div>
+
+  <section class="card probes" aria-labelledby="probe-title">
+    <div class="line">
+      <h2 id="probe-title">用同一组动作比一比</h2>
+      <span class="note">固定模拟输入 · 1280 × 720 · 30 帧/秒</span>
+    </div>
+    <div class="metrics">
+      <div><h3>停住时的抖动</h3><strong id="scatter"></strong> 像素<p>越小，指向一个点越稳。</p></div>
+      <div><h3>跟上目标</h3><strong id="catch"></strong> 帧<p>越少，动作改变后越快到位。</p></div>
+      <div><h3>向右能到</h3><strong id="reach"></strong><p>指尖在画面宽度 88% 时的目标位置。</p></div>
+    </div>
+    <details>
+      <summary>这三个数字是怎么算的？</summary>
+      <p>换一条轨迹，下面的比较条件保持不变。每次调参数，练习台都会用相同的三组输入重新计算。</p>
+      <ul>
+        <li>指尖在右侧小幅晃动 90 帧，取后 60 帧光标到平均位置的均方根距离。</li>
+        <li>指尖从横向 20% 跳到 80%，数光标第一次完成 95% 目标距离用了多少帧。</li>
+        <li>指尖横向移动到 88%，看映射后的目标位置占屏幕宽度的百分比。</li>
+      </ul>
+      <p>练习台从指尖坐标开始算。摄像头采集和识别耗时需要在真机上另测。</p>
+    </details>
+  </section>
+  <footer>用电脑鼠标或触屏即可练习。画板只在此页保留上一次手绘轨迹，关掉页面后消失。</footer>
+</main>
+<script>
+/* Pixel math shared with the camera-free tests. See ../mapping.py for live mode. */
+const GestureModel = (() => {
+  'use strict';
+  const W = 1280;
+  const H = 720;
+  const fps = 30;
+  const limits = {smoothing: [0.1, 0.9], power_factor: [1, 3], edge_boost: [1, 3]};
+  const defaults = Object.freeze({smoothing: 0.3, power_factor: 2, edge_boost: 1.5});
+  const clamp = x => Math.max(0, Math.min(1, x));
+
+  function validate(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) ||
+        Object.keys(data).length !== 3 || Object.keys(data).some(k => !Object.hasOwn(limits, k))) {
+      throw Error('需要包含 smoothing、power_factor 和 edge_boost 的三个参数。');
+    }
+    const profile = {};
+    for (const [key, [low, high]] of Object.entries(limits)) {
+      const value = data[key];
+      if (!Number.isFinite(value) || value < low || value > high) {
+        throw Error(key + ' 需要 ' + low + ' 到 ' + high + ' 之间的数字。');
+      }
+      profile[key] = value;
+    }
+    return profile;
+  }
+
+  function target([x, y], profile) {
+    const dx = x - 0.5;
+    const dy = y - 0.5;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 0.05) return null;
+    const k = d < 0.3 ? (d / 0.3) ** profile.power_factor : 1 + (d - 0.3) * profile.edge_boost;
+    return [Math.trunc(W * clamp(0.5 + dx * k)), Math.trunc(H * clamp(0.5 + dy * k))];
+  }
+
+  function follow(previous, goal, smoothing) {
+    if (!goal) return previous;
+    if (!previous) return goal;
+    return previous.map((v, i) => Math.trunc(v + smoothing * (goal[i] - v)));
+  }
+
+  function replay(points, profile) {
+    let cursor = null;
+    return points.map(point => {
+      const goal = target(point, profile);
+      cursor = follow(cursor, goal, profile.smoothing);
+      return {finger: [point[0] * W, point[1] * H], goal, cursor};
+    });
+  }
+
+  function jitter(i) {
+    return [
+      0.72 + 0.009 * Math.sin(i * 1.2) + 0.005 * Math.cos(i * 2.7),
+      0.46 + 0.015 * Math.cos(i * 1.8) - 0.006 * Math.sin(i * 1.05)
+    ];
+  }
+
+  function samples(name) {
+    if (name === 'loops') {
+      return Array.from({length: 181}, (_, i) => {
+        const t = -Math.PI / 2 + 2 * Math.PI * i / 180;
+        return [0.5 + 0.326 * Math.sin(t), 0.5 + 0.253 * Math.sin(2 * t)];
+      });
+    }
+    if (name === 'stop') {
+      return Array.from({length: 136}, (_, i) => {
+        if (i >= 46) return jitter(i - 46);
+        const x = clamp((i - 14) / 31);
+        const u = x * x * (3 - 2 * x);
+        return [0.17 + 0.55 * u, 0.74 - 0.28 * u];
+      });
+    }
+    if (name === 'edges') {
+      const corners = [[0.12, 0.5], [0.5, 0.12], [0.88, 0.5], [0.5, 0.88], [0.12, 0.5]];
+      return Array.from({length: 180}, (_, i) => {
+        const segment = Math.floor(i / 45);
+        const blend = clamp((i % 45 - 5) / 31);
+        const end = corners[segment + 1];
+        return corners[segment].map((v, axis) => v + blend * (end[axis] - v));
+      });
+    }
+    throw Error('未找到该轨迹。');
+  }
+
+  // These probes are fixed. The same inputs make profile-to-profile comparisons meaningful.
+  function measure(profile) {
+    const still = replay(Array.from({length: 90}, (_, i) => jitter(i)), profile)
+      .slice(30).map(point => point.cursor);
+    const mean = [0, 1].map(k => still.reduce((sum, p) => sum + p[k], 0) / still.length);
+    const scatter = Math.sqrt(still.reduce(
+      (sum, [x, y]) => sum + (x - mean[0]) ** 2 + (y - mean[1]) ** 2, 0
+    ) / still.length);
+    let current = target([0.2, 0.5], profile);
+    const to = target([0.8, 0.5], profile);
+    const tolerance = (to[0] - current[0]) * 0.05;
+    let frames = 0;
+    while (Math.abs(to[0] - current[0]) > tolerance && frames < fps * 4) {
+      frames++;
+      current = follow(current, to, profile.smoothing);
+    }
+    const reach = target([0.88, 0.5], profile)[0] / W;
+    return {scatter, frames, reach};
+  }
+
+  return {W, H, fps, limits, defaults, clamp, validate, target, follow, replay, samples, measure};
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = GestureModel;
+</script>
+<script>
+(() => {
+  'use strict';
+  const M = GestureModel;
+  const byId = id => document.getElementById(id);
+  const pad = byId('pad');
+  const seek = byId('seek');
+  const actions = name => [...document.querySelectorAll('[data-' + name + ']')];
+  const sampleStep = 1000 / M.fps;
+  const maxSamples = M.fps * 15 + 1;
+  let settings = {...M.defaults};
+  let route = 'loops';
+  let custom = [];
+  let points = M.samples(route);
+  let frames;
+  let index = points.length - 1;
+  let speed = 1;
+  let playing = false;
+  let raf = 0;
+  let drawing = null;
+  let revision = 0;
+
+  function message(text, error = false) {
+    const label = byId('message');
+    label.textContent = text;
+    label.classList.toggle('error', error);
+  }
+
+  const line = (sequence, key) => sequence.filter(row => row[key]).map(
+    row => row[key].map(v => v.toFixed(1)).join(',')
+  ).join(' ');
+
+  function draw() {
+    const row = frames[index];
+    const past = frames.slice(0, index + 1);
+    byId('finger').setAttribute('points', line(past, 'finger'));
+    byId('cursor').setAttribute('points', line(past, 'cursor'));
+    byId('dot').setAttribute('cx', row.finger[0]);
+    byId('dot').setAttribute('cy', row.finger[1]);
+    byId('pin').style.display = row.cursor ? '' : 'none';
+    if (row.cursor) byId('pin').setAttribute('transform', 'translate(' + row.cursor.join(' ') + ')');
+    byId('position').textContent = row.cursor ? row.cursor.join(', ') + ' px' : '等待移出中心';
+    byId('hint').textContent = drawing ? '松手完成记录，最多 15 秒' :
+      !row.goal ? '进入中心停留区，光标保持原位' :
+      route === 'custom' ? '已保留这条线。重新拖动可再画一条。' : '按住并拖动，画一条自己的轨迹';
+    byId('frame').textContent = '第 ' + (index + 1) + ' 帧';
+    seek.value = String(index);
+    seek.setAttribute('aria-valuetext', '第 ' + (index + 1) + ' 帧，共 ' + frames.length + ' 帧');
+    byId('time').textContent = (index / M.fps).toFixed(1) + ' / ' +
+      ((frames.length - 1) / M.fps).toFixed(1) + ' 秒';
+  }
+
+  function render() {
+    frames = M.replay(points, settings);
+    seek.max = String(frames.length - 1);
+    index = Math.min(index, frames.length - 1);
+    byId('ghost').setAttribute('points', line(frames, 'finger'));
+    for (const button of actions('route')) {
+      button.hidden = button.dataset.route === 'custom' && !custom.length;
+      button.setAttribute('aria-pressed', String(button.dataset.route === route));
+    }
+    for (const button of actions('k')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.k) === settings.smoothing));
+    }
+    for (const [key, number] of Object.entries(settings)) {
+      byId(key).value = String(number);
+      byId('v-' + key).textContent = Number.isInteger(number) ? number.toFixed(1) : String(number);
+    }
+    const {scatter, frames: catchUp, reach} = M.measure(settings);
+    byId('scatter').textContent = scatter.toFixed(1);
+    byId('catch').textContent = catchUp;
+    byId('reach').textContent = (reach * 100).toFixed(1) + '%';
+    const tips = {
+      loops: '光标在中心虚线圈内停住，移出后继续跟随。',
+      stop: '把跟随速度从 0.3 调到 0.7，观察光标停下来的最后两秒。',
+      edges: '试着把边缘加速调到 3.0，比较光标距离屏幕边缘还有多远。',
+      custom: '试着切换「稳一点」和「快一点」，用同一条手绘轨迹比较。'
+    };
+    byId('tip').textContent = tips[route];
+    draw();
+  }
+
+  function pause() {
+    playing = false;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    byId('play').textContent = '播放';
+  }
+
+  function play() {
+    if (drawing || frames.length < 2) return;
+    if (index === frames.length - 1) index = 0;
+    playing = true;
+    const first = index;
+    const begin = performance.now();
+    byId('play').textContent = '暂停';
+    draw();
+    function tick(time) {
+      if (!playing) return;
+      const next = Math.min(frames.length - 1,
+        first + Math.floor(Math.max(0, time - begin) * speed / sampleStep));
+      if (index !== next) {
+        index = next;
+        draw();
+      }
+      if (index === frames.length - 1) pause();
+      else raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  byId('play').onclick = () => playing ? pause() : play();
+  byId('speed').onclick = () => {
+    const resume = playing;
+    pause();
+    speed = speed === 1 ? 0.5 : 1;
+    byId('speed').textContent = speed + '×';
+    if (resume) play();
+  };
+  seek.oninput = () => {
+    if (drawing) return;
+    pause();
+    index = Number(seek.value);
+    draw();
+  };
+  for (const button of actions('route')) {
+    button.onclick = () => {
+      if (drawing) return;
+      pause();
+      route = button.dataset.route;
+      points = route === 'custom' ? custom : M.samples(route);
+      index = points.length - 1;
+      render();
+    };
+  }
+
+  // Replay at 30 samples/s regardless of the display refresh rate.
+  function position(event) {
+    const rect = pad.getBoundingClientRect();
+    return [M.clamp((event.clientX - rect.left) / rect.width),
+            M.clamp((event.clientY - rect.top) / rect.height)];
+  }
+
+  function finish() {
+    if (!drawing) return;
+    const {id, latest} = drawing;
+    drawing = null;
+    if (custom.length < maxSamples) custom.push(latest);
+    if (pad.hasPointerCapture(id)) pad.releasePointerCapture(id);
+    index = custom.length - 1;
+    render();
+  }
+
+  function sample(time) {
+    if (!drawing) return;
+    const available = Math.min(maxSamples, 1 + Math.floor((time - drawing.begin) / sampleStep));
+    if (available > custom.length) {
+      while (custom.length < available) custom.push(drawing.latest);
+      index = custom.length - 1;
+      render();
+    }
+    if (custom.length >= maxSamples) finish();
+    else drawing.raf = requestAnimationFrame(sample);
+  }
+
+  pad.onpointerdown = e => {
+    if (drawing || e.button !== 0) return;
+    pause();
+    pad.setPointerCapture(e.pointerId);
+    const latest = position(e);
+    drawing = {id: e.pointerId, latest, begin: performance.now()};
+    route = 'custom';
+    points = custom = [latest];
+    index = 0;
+    render();
+    drawing.raf = requestAnimationFrame(sample);
+  };
+  pad.onpointermove = e => {
+    if (drawing && e.pointerId === drawing.id) drawing.latest = position(e);
+  };
+  pad.onpointerup = pad.onpointercancel = pad.onlostpointercapture = e => {
+    if (!drawing || drawing.id !== e.pointerId) return;
+    if (e.type === 'pointerup') drawing.latest = position(e);
+    cancelAnimationFrame(drawing.raf);
+    finish();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    pause();
+    if (drawing) {
+      cancelAnimationFrame(drawing.raf);
+      finish();
+    }
+  });
+
+  function update(next, label = '可下载设置，稍后继续使用。') {
+    settings = M.validate(next);
+    revision++;
+    message(label);
+    render();
+  }
+  for (const button of actions('k')) {
+    button.onclick = () => update({...settings, smoothing: Number(button.dataset.k)});
+  }
+  for (const key of Object.keys(settings)) {
+    byId(key).oninput = e => update({...settings, [key]: Math.round(100 * Number(e.target.value)) / 100});
+  }
+  byId('reset').onclick = () => update(M.defaults, '已恢复默认参数，当前轨迹保留。');
+  byId('save').onclick = () => {
+    const file = new Blob([JSON.stringify(settings, null, 2) + '\n'], {type: 'application/json'});
+    const href = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = href;
+    link.download = 'gesture-settings.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 30000);
+    message('已请求下载 gesture-settings.json，文件里只有三个参数。');
+  };
+  byId('open').onclick = () => byId('file').click();
+  byId('file').onchange = async event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    const request = ++revision;
+    try {
+      if (file.size > 4096) throw Error('请选择不超过 4 KiB 的设置文件。');
+      const text = await file.text();
+      if (revision !== request) return;
+      update(JSON.parse(text), '已读入设置，轨迹保持不变。');
+    } catch (error) {
+      if (revision === request) message(error instanceof SyntaxError ?
+        '读取失败。请使用下载的 JSON 设置文件。' : error.message, true);
+    }
+  };
+
+  // File previews never send a request. Live mode requires a deliberate action on localhost.
+  if (['http:', 'https:'].includes(location.protocol) &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) &&
+      location.pathname === '/gesture_config.html') {
+    byId('online').hidden = false;
+    async function exchange(save) {
+      const request = ++revision;
+      byId('apply').disabled = byId('read').disabled = true;
+      try {
+        const response = await fetch('/api/settings', save ? {
+          method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(settings)
+        } : {cache: 'no-store'});
+        if (request !== revision) return;
+        const data = await response.json();
+        if (request !== revision) return;
+        if (!response.ok || !data.success) throw Error(data.message || '控制台没有接受这组参数。');
+        update(data.settings, save ? '已保存到本机控制台。' : '已读取控制台的当前设置。');
+      } catch (error) {
+        if (request === revision) message('请检查本机服务。' + error.message, true);
+      } finally {
+        byId('apply').disabled = byId('read').disabled = false;
+      }
+    }
+    byId('read').onclick = () => exchange(false);
+    byId('apply').onclick = () => exchange(true);
+  }
+  render();
+})();
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>手势控制系统 V2.0</title>
+    <title>WayToAGI 手势控制</title>
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
     <style>
         * {
@@ -310,10 +310,10 @@
         <div class="header glass">
             <div class="logo">
                 <div class="logo-icon">👋</div>
-                <span>手势控制系统 V2.0</span>
+                <span>WayToAGI 手势控制</span>
             </div>
             <div class="header-actions">
-                <button class="btn btn-secondary" onclick="window.location.href='/gesture_config.html'">🎮 手势配置</button>
+                <a class="btn btn-secondary" href="/gesture_config.html" target="_blank" rel="noopener" style="text-decoration:none">手势练习台 ↗</a>
                 <button class="btn btn-secondary" onclick="toggleSettings()">⚙️ 设置</button>
             </div>
         </div>
@@ -369,22 +369,25 @@
             <h3 style="margin-bottom: 20px;">⚙️ 高级设置</h3>
             
             <div class="setting-item">
-                <label>平滑度: <span id="smoothingValue">0.3</span></label>
-                <input type="range" id="smoothing" min="0.1" max="0.9" step="0.1" value="0.3">
+                <label for="smoothing">跟随速度: <span id="smoothingValue">0.3</span></label>
+                <input type="range" id="smoothing" min="0.1" max="0.9" step="0.01" value="0.3">
             </div>
             
             <div class="setting-item">
-                <label>中心增稳: <span id="powerValue">2.0</span></label>
-                <input type="range" id="powerFactor" min="1.0" max="3.0" step="0.1" value="2.0">
+                <label for="powerFactor">中心增稳: <span id="powerValue">2.0</span></label>
+                <input type="range" id="powerFactor" min="1.0" max="3.0" step="0.01" value="2.0">
             </div>
             
             <div class="setting-item">
-                <label>边缘加速: <span id="edgeValue">1.5</span></label>
-                <input type="range" id="edgeBoost" min="1.0" max="3.0" step="0.1" value="1.5">
+                <label for="edgeBoost">边缘加速: <span id="edgeValue">1.5</span></label>
+                <input type="range" id="edgeBoost" min="1.0" max="3.0" step="0.01" value="1.5">
             </div>
+            <p id="savedState" role="status" aria-live="polite"></p>
+            <button type="button" id="saveAgain" hidden>重新保存</button>
         </div>
     </div>
 
+    <script src="settings_writer.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

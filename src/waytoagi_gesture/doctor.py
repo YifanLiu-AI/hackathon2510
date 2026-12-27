@@ -59,7 +59,7 @@ def _check_camera(check_camera: bool, camera_index: int) -> Check:
     try:
         import cv2
     except ImportError:
-        return Check("camera", "fail", "opencv-python is not installed")
+        return Check("camera", "fail", "OpenCV is unavailable. Run uv sync --locked --python 3.11")
 
     cap = cv2.VideoCapture(camera_index)
     try:

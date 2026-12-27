@@ -1,18 +1,25 @@
+from __future__ import annotations
+
 import logging
+import sqlite3
+import threading
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 from flask_socketio import SocketIO, emit
 
 from .config import AppConfig
-from .service import GestureControlService
-from .settings_store import SettingsStore
+from .settings_store import SettingsStore, normalize
+
+if TYPE_CHECKING:
+    from .service import GestureControlService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
-socketio = SocketIO(cors_allowed_origins="*", async_mode="threading")
+socketio = SocketIO(async_mode="threading")
 
 
 def create_app(config: AppConfig, service: GestureControlService | None = None):
@@ -21,11 +28,25 @@ def create_app(config: AppConfig, service: GestureControlService | None = None):
 
     app = Flask(__name__, static_folder=str(static_dir), static_url_path="")
     app.config["SECRET_KEY"] = config.secret_key
-    CORS(app, resources={r"/*": {"origins": config.cors_origin}})
-    socketio.init_app(app, cors_allowed_origins=config.cors_origin)
+    if config.cors_origin:
+        CORS(app, resources={r"/*": {"origins": config.cors_origin}})
+    socketio.init_app(app, cors_allowed_origins=config.cors_origin or None)
 
-    service = service or GestureControlService(config)
+    @app.before_request
+    def check_console_origin():
+        origin = request.headers.get("Origin")
+        if request.method == "POST" and origin:
+            allowed = {request.host_url.rstrip("/"), config.cors_origin}
+            if config.cors_origin != "*" and origin not in allowed:
+                return jsonify({"success": False, "message": "请在本机控制台使用此操作"}), 403
+
+
+    if service is None:
+        from .service import GestureControlService
+
+        service = GestureControlService(config)
     settings_store = SettingsStore(config.settings_db_path)
+    settings_lock = threading.Lock()
     service.apply_settings(**settings_store.load())
 
     def on_frame(payload):
@@ -43,7 +64,8 @@ def create_app(config: AppConfig, service: GestureControlService | None = None):
 
     @app.post("/api/camera/start")
     def start_camera():
-        return jsonify(service.start())
+        result = service.start()
+        return jsonify({**result, "mouse_available": not config.disable_mouse and service.mouse_available})
 
     @app.post("/api/camera/stop")
     def stop_camera():
@@ -51,6 +73,8 @@ def create_app(config: AppConfig, service: GestureControlService | None = None):
 
     @app.post("/api/mouse/toggle")
     def toggle_mouse():
+        if config.disable_mouse or not service.mouse_available:
+            return jsonify({"success": False, "enabled": False, "message": "演示模式下只显示手势"}), 409
         with service.state_lock:
             if not service.running:
                 return jsonify({"success": False, "enabled": False, "message": "请先启动摄像头"}), 400
@@ -67,23 +91,22 @@ def create_app(config: AppConfig, service: GestureControlService | None = None):
 
     @app.post("/api/settings")
     def update_settings():
-        data = request.get_json(silent=True) or {}
         try:
-            update_payload = {
-                "smoothing": data["smoothing"] if "smoothing" in data else None,
-                "power_factor": data["power_factor"] if "power_factor" in data else None,
-                "edge_boost": data["edge_boost"] if "edge_boost" in data else None,
-            }
-            service.apply_settings(**update_payload)
-            persisted = {k: v for k, v in update_payload.items() if v is not None}
-            settings_store.save(**persisted)
-        except (TypeError, ValueError):
-            return jsonify({"success": False, "message": "参数格式错误"}), 400
-        return jsonify({"success": True, "settings": service.get_runtime_settings()})
+            update = normalize(request.get_json(silent=True))
+            with settings_lock:
+                settings_store.save(**update)
+                service.apply_settings(**update)
+                settings = service.get_runtime_settings()
+        except (TypeError, ValueError) as exc:
+            return jsonify({"success": False, "message": str(exc)}), 400
+        except sqlite3.Error:
+            return jsonify({"success": False, "message": "配置写入失败，请检查数据库路径"}), 500
+        return jsonify({"success": True, "settings": settings})
 
     @app.get("/api/settings")
     def get_settings():
-        return jsonify({"success": True, "settings": service.get_runtime_settings()})
+        with settings_lock:
+            return jsonify({"success": True, "settings": service.get_runtime_settings()})
 
     @socketio.on("connect")
     def handle_connect():
