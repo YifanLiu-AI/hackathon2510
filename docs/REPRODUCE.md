@@ -68,7 +68,9 @@ uv run --locked --python 3.11 python app.py doctor --check-camera
 | 连续握拳的两次动作总被拆开 | `double_click_window` | 0.4 秒 | 0.2 至 1 秒 |
 | 一次滚动太远 | `scroll_amount` | 3 | 1 至 10 的整数 |
 
-先把完整手掌移入画面，避开强背光。触碰后分开手指，等动作解除，再做下一次。要测试连续握拳，两次之间必须松开。调整冷却时间和连续握拳的判定窗口时，每次只改一项。
+先把完整手掌移入画面，避开强背光。捏合或握拳后，伸出食指稍停一下，再做下一次。程序需要连续看到至少 50 毫秒的无动作姿势来确认松开。稳定在每秒 15 帧时需要 2 帧，每秒 30 帧时需要 3 帧。偶尔有一帧没认出来，保持捏合也只会翻一页。拇指碰中指的两种鼠标点击仍在接触时触发。
+
+要测试连续握拳，两次之间必须松开。调整冷却时间和连续握拳的判定窗口时，每次只改一项。
 
 ## 指针手感
 
@@ -143,6 +145,7 @@ uv run --locked --python 3.11 python app.py
 - **找不到 `mediapipe.solutions`。** 服务使用 [MediaPipe Hands](https://github.com/google-ai-edge/mediapipe/blob/v0.10.21/mediapipe/python/solutions/hands.py)。[项目锁文件](../uv.lock)固定了 MediaPipe 0.10.21 和提供 `cv2` 的 OpenCV 版本。请从项目根目录按本文开头的命令安装和启动，避免误用系统 Python。
 - **摄像头启动失败。** 先退出正在使用相机的软件，检查系统权限和 `CAMERA_INDEX`，再运行带 `--check-camera` 的自检。
 - **能看见动作，但桌面没有响应。** 确认刚修改配置后已重新启用对应设备。检查程序是否运行在目标电脑的桌面会话中，确认控制台显示设备可用。macOS 上检查运行程序的辅助功能权限。
+- **媒体预设提示「本机不支持」。** macOS 和 Linux X11 上可能无法发送 `playpause` 或 `nexttrack`。发送前会检查每个按键。只要其中一个不可用，整组按键都不会发出，控制台会提示具体键名并暂停键鼠。原绑定保持不变。打开「手势配置」，按播放器的快捷键设置修改捏合或三指动作，保存后重新启用键盘。比如播放器支持空格暂停时，可把 `playpause` 换成 `space`。
 - **发出了按键，应用却没反应。** 先用实体键盘在目标应用里试同一个快捷键。检查窗口焦点、操作系统修饰键和应用热键设置。部分键位依赖系统支持。
 - **5000 端口被占用。** 把 `PORT` 设为 `5050` 后重启，访问 [http://127.0.0.1:5050](http://127.0.0.1:5050)。原先若指定了 `CORS_ORIGIN`，也要同步端口。
 
@@ -158,7 +161,9 @@ python3 scripts/build_practice.py --check
 node scripts/preview.cjs --check
 ```
 
-[测试目录](../tests/)中的自动用例使用模拟输入、临时数据库和 Flask 测试客户端。调参工具的[逐帧比对](../tests/test_practice.py)使用三条合成轨迹和三种速度。调整[调参页面源码](../src/waytoagi_gesture/practice/)后，运行 `python3 scripts/build_practice.py` 和 `node scripts/preview.cjs` 同步输出。
+[测试目录](../tests/)中的自动用例使用模拟输入、临时数据库和 Flask 测试客户端。[手势时序测试](../tests/test_gestures.py)模拟每秒 15 帧和 30 帧下的单帧误判、卡顿、再次捏合和连续握拳。[键鼠适配器测试](../tests/test_service.py)用模拟模块检查组合键顺序和不支持的键位。
+
+调参工具的[逐帧比对](../tests/test_practice.py)使用三条合成轨迹和三种速度。调整[调参页面源码](../src/waytoagi_gesture/practice/)后，运行 `python3 scripts/build_practice.py` 和 `node scripts/preview.cjs` 同步输出。
 
 ## 容器与打包
 

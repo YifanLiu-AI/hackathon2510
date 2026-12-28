@@ -17,6 +17,10 @@ from .settings_store import DEFAULT_SETTINGS, normalize
 logger = logging.getLogger(__name__)
 
 
+class _UnsupportedShortcut(ValueError):
+    """The current desktop backend cannot send one or more of the requested keys."""
+
+
 class _PyAutoGuiBackend:
     """Real input is isolated here. Keep PyAutoGUI's corner fail-safe active."""
 
@@ -44,6 +48,13 @@ class _PyAutoGuiBackend:
         self._api.scroll(amount)
 
     def shortcut(self, *keys: str):
+        # PyAutoGUI silently ignores unmapped keys. Check the entire chord
+        # before pressing even its first modifier.
+        missing = [key for key in keys if not self._api.isValidKey(key)]
+        if missing:
+            raise _UnsupportedShortcut(
+                f"本机不支持 {'、'.join(missing)}，已暂停键鼠。请在「手势配置」中更换快捷键。"
+            )
         if len(keys) == 1:
             self._api.press(keys[0])
         else:
@@ -349,6 +360,9 @@ class GestureControlService:
                     if action not in MOUSE_ACTIONS:
                         info["shortcut"] = action
                     info["fired"] = self._dispatch(action)
+            except _UnsupportedShortcut as exc:
+                self.disarm()
+                info["message"] = str(exc)
             except Exception:
                 logger.exception("桌面输入失败，已停用键鼠")
                 self.disarm()

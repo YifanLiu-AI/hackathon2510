@@ -162,6 +162,7 @@ class Sequences(unittest.TestCase):
             ("fist", 0),
             ("fist", 0.1),
             (None, 0.2),
+            (None, 0.26),
             ("fist", 0.3),
             ("fist", 0.4),
             ("fist", 0.5),
@@ -194,6 +195,7 @@ class Sequences(unittest.TestCase):
             ("pinch", 0.7),
             ("pinch", 1.1),
             ("palm", 1.2),
+            ("palm", 1.26),
             ("pinch", 1.3),
             ("pinch", 1.4),
         ]
@@ -215,13 +217,53 @@ class Sequences(unittest.TestCase):
 
     def test_one_flaky_frame_does_not_release_a_pinch_or_fist(self):
         for pose, action in (("pinch", "ctrl+c"), ("fist", "left_click")):
-            with self.subTest(pose=pose):
-                recognizer = GestureRecognizer()
-                events = []
-                for i in range(60):
-                    if event := recognizer.update(None if i in (9, 19, 29) else pose, i / 30):
-                        events.append(event)
-                self.assertEqual(events, [(pose, action)])
+            for fps in (15, 30):
+                # Frame 3 falls within the double-click window at either rate.
+                # Also simulate a stalled camera immediately after a missed frame.
+                scenarios = [((9, 19, 29), 0), ((3,), 0), ((3, 9), 0.45)]
+                if fps == 30:
+                    scenarios.append(((9, 10), 0))  # Only 33 ms of neutral evidence.
+                for gaps, stall in scenarios:
+                    with self.subTest(pose=pose, fps=fps, gaps=gaps, stall=stall):
+                        recognizer = GestureRecognizer()
+                        events = []
+                        elapsed = 0
+                        for i in range(60):
+                            sample = None if i in gaps else pose
+                            if event := recognizer.update(sample, i / fps + elapsed):
+                                events.append(event)
+                            if i in gaps:
+                                elapsed += stall
+                        self.assertEqual(events, [(pose, action)])
+
+    def test_one_neutral_frame_is_not_a_second_fist_even_at_ten_fps(self):
+        poses = ["fist", "fist", None, "fist", "fist", "fist", None]
+        actual = [self.r.update(pose, i / 10) for i, pose in enumerate(poses)]
+        self.assertEqual([event for event in actual if event], [("fist", "left_click")])
+
+    def test_explicit_release_rearms_pinch_and_distinguishes_two_fist_sequences(self):
+        for fps in (15, 30):
+            neutral = [None] * (2 if fps == 15 else 3)
+            for pose, hold, expected in (
+                ("pinch", fps, [("pinch", "ctrl+c")] * 2),
+                ("fist", fps, [("fist", "left_click")] * 2),
+                ("fist", 3, [("double_fist", "double_click")]),
+            ):
+                with self.subTest(pose=pose, fps=fps, hold=hold):
+                    recognizer = GestureRecognizer()
+                    poses = [pose] * hold + neutral + [pose] * fps
+                    actual = [recognizer.update(p, i / fps) for i, p in enumerate(poses)]
+                    self.assertEqual([event for event in actual if event], expected)
+
+    def test_immediate_middle_clicks_can_be_repeated_after_one_neutral_frame(self):
+        for fps in (15, 30):
+            for pose, action in (("middle_tip", "left_click"), ("middle_mid", "right_click")):
+                with self.subTest(pose=pose, fps=fps):
+                    recognizer = GestureRecognizer()
+                    self.assertEqual(recognizer.update(pose, 0), (pose, action))
+                    self.assertIsNone(recognizer.update(pose, 1.0))
+                    self.assertIsNone(recognizer.update(None, 1 + 1 / fps))
+                    self.assertEqual(recognizer.update(pose, 1 + 2 / fps), (pose, action))
 
     def test_disabling_the_double_mapping_removes_the_wait(self):
         recognizer = GestureRecognizer({"double_fist": "none"})
@@ -231,6 +273,6 @@ class Sequences(unittest.TestCase):
 
     def test_custom_double_action_works_with_disabled_single(self):
         r = GestureRecognizer({"fist": "none", "double_fist": "space"})
-        for i, pose in enumerate(["fist", "fist", "point", "fist", "fist"]):
+        for i, pose in enumerate(["fist", "fist", "point", "point", "fist", "fist"]):
             result = r.update(None if pose == "point" else pose, i / 10)
         self.assertEqual(result, ("double_fist", "space"))

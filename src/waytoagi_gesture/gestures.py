@@ -168,7 +168,6 @@ class GestureRecognizer:
         self._last = -math.inf
         self._direct: str | None = None
         self._needs_stable_release = False
-        self._release_time: float | None = None
         self._pending_fist: float | None = None
 
     @property
@@ -187,18 +186,13 @@ class GestureRecognizer:
         double = self.profile["double_fist"] != "none"
         if pose and self.profile[pose] == "none" and not (pose == "fist" and double):
             pose = None
-        # A single missed frame must not rearm a held shortcut or turn one
-        # fist into two. Original middle-finger clicks still release immediately.
-        if self._locked and self._needs_stable_release:
-            if pose is None and self._release_time is None:
-                self._release_time = now
-            if self._release_time is not None and now - self._release_time >= 0.05:
-                self._locked = self._needs_stable_release = False
-            if pose is not None:
-                self._release_time = None
         if pose != self._candidate:
             self._candidate = pose
             self._since = now
+        # Count only consecutive neutral frames. A delay before the next
+        # active frame is not evidence that a held gesture was released.
+        if pose is None and self._needs_stable_release and now - self._since >= 0.05:
+            self._locked = self._needs_stable_release = False
 
         # Delay a single fist until a second fist is ruled out. Never synthesize
         # a left click in addition to the two clicks in a double-click.
@@ -233,7 +227,7 @@ class GestureRecognizer:
         if now - self._since < 0.06:
             return None
         self._locked = self._needs_stable_release = True
-        self._release_time = self._direct = None
+        self._direct = None
         if pose == "fist" and double:
             if self._pending_fist is None:
                 self._pending_fist = now

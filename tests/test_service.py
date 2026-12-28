@@ -63,12 +63,13 @@ class ServiceTests(unittest.TestCase):
     def test_fists_scroll_and_peace(self):
         self.service.set_control("mouse", True)
         self.send("point", 0)
-        for t, pose in enumerate(["fist", "fist", "point", "fist", "fist"]):
+        for t, pose in enumerate(["fist", "fist", "point", "point", "fist", "fist"]):
             event = self.send(pose, 0.1 + t / 10)
         self.assertEqual((event["pose"], event["click"]), ("double_fist", "double"))
         self.device.double_click.assert_called_once_with()
         self.device.click.assert_not_called()
         for t, pose in [(1.0, "peace"), (2.0, "thumb_up")]:
+            self.send("point", t - 0.2)
             self.send("point", t - 0.1)
             self.send(pose, t)
             self.assertTrue(self.send(pose, t + 0.1)["fired"])
@@ -86,6 +87,7 @@ class ServiceTests(unittest.TestCase):
         self.service.set_control("mouse", True)
         self.service.set_control("keyboard", True)
         for t, pose in enumerate(("three", "palm", "thumb_down", "pinky"), start=1):
+            self.send("point", t - 0.2)
             self.send("point", t - 0.1)
             self.send(pose, t)
             self.assertTrue(self.send(pose, t + 0.15)["fired"])
@@ -150,6 +152,7 @@ class ServiceTests(unittest.TestCase):
 
     def test_real_adapter_calls_are_tested_against_a_fake_module(self):
         api = Mock()
+        api.isValidKey.return_value = True
         with patch.dict(sys.modules, pyautogui=api):
             device = _PyAutoGuiBackend()
             device.shortcut("space")
@@ -159,12 +162,57 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(
             api.method_calls,
             [
+                call.isValidKey("space"),
                 call.press("space"),
+                call.isValidKey("alt"),
+                call.isValidKey("right"),
                 call.hotkey("alt", "right"),
                 call.doubleClick(interval=0.08),
                 call.scroll(-2),
             ],
         )
+
+    def test_unsupported_media_keys_and_modifiers_do_not_send_partial_shortcuts(self):
+        for shortcut, missing in (
+            ("playpause", {"playpause"}),
+            ("ctrl+nexttrack", {"nexttrack"}),
+            ("command+shift+s", {"command"}),
+            ("command+shift+nexttrack", {"command", "nexttrack"}),
+        ):
+            with self.subTest(shortcut=shortcut):
+                api = Mock()
+                api.isValidKey.side_effect = lambda key: key not in missing
+                with patch.dict(sys.modules, pyautogui=api):
+                    self.service.mouse = _PyAutoGuiBackend()
+                self.service.apply_profile(pinch=shortcut)
+                self.service.on_status = Mock()
+                self.service.set_control("keyboard", True)
+                self.send("point", 0)
+                self.send("pinch", 0.1)
+                info = self.send("pinch", 0.2)
+                self.assertFalse(info["fired"])
+                self.assertEqual(info["shortcut"], shortcut)
+                self.assertEqual(self.service.get_profile()["pinch"], shortcut)
+                self.assertIn("手势配置", info["message"])
+                for key in missing:
+                    self.assertIn(key, info["message"])
+                self.service.on_status.assert_called_once_with(
+                    {**self.service.control_status(), "message": info["message"]}
+                )
+                self.assertFalse(self.service.keyboard_enabled)
+                self.assertEqual(api.method_calls, [call.isValidKey(k) for k in shortcut.split("+")])
+                # Only an explicit edit and re-enable may send an alternative.
+                self.service.apply_profile(pinch="space")
+                self.send("point", 0.3)
+                self.send("pinch", 0.4)
+                self.assertFalse(self.send("pinch", 0.5)["fired"])
+                api.press.assert_not_called()
+                self.service.set_control("keyboard", True)
+                self.send("point", 0.6)
+                self.send("pinch", 0.7)
+                self.assertTrue(self.send("pinch", 0.8)["fired"])
+                api.press.assert_called_once_with("space")
+                api.hotkey.assert_not_called()
 
     @patch("waytoagi_gesture.service.open_tracker")
     @patch("waytoagi_gesture.service.open_camera")

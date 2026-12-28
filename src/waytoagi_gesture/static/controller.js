@@ -34,6 +34,7 @@ const GestureUI = (() => {
         const label = labels[pose] || '食指移动';
         const action = shortcut || type || controls.profile?.[pose];
         const detail = action ? description(action) : (controls.mouse_enabled ? '控制光标' : '预览光标');
+        if (gesture.message) return [label, detail, '未执行 · ' + detail];
         return [label, detail, type ? (fired ? '已执行 · ' : '仅预览 · ') + detail : ''];
     }
 

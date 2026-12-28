@@ -38,6 +38,8 @@ test('preview and dispatched events have distinct labels', () => {
     const gesture = {pose: 'pinch', type: 'shortcut', shortcut: 'right', fired: false};
     assert.deepEqual(ui.preview(gesture, {}), ['捏合', 'RIGHT', '仅预览 · RIGHT']);
     assert.equal(ui.preview({...gesture, fired: true}, {})[2], '已执行 · RIGHT');
+    assert.equal(ui.preview({...gesture, shortcut:'playpause', message:'本机不支持 playpause'}, {})[2],
+        '未执行 · PLAYPAUSE');
     assert.equal(ui.preview({pose: 'peace'}, {profile: {peace: 'right_click'}})[1], '右键单击');
     assert.equal(ui.preview(null, {})[2], '');
 });
@@ -81,6 +83,14 @@ test('the console connects, shows frames, pauses with Esc and blocks its shortcu
     assert.deepEqual(posts, []);
     listeners.keydown({key:'Escape'});
     assert.deepEqual(posts, ['/api/controls/disarm']);
+    const paused = {...controls, keyboard_enabled:false, profile:{pinch:'playpause'}};
+    const message = '本机不支持 playpause，已暂停键鼠。请在「手势配置」中更换快捷键。';
+    handlers.control_status({...paused, message});
+    handlers.video_frame({controls:paused, gesture:{pose:'pinch', type:'shortcut',
+        shortcut:'playpause', fired:false, message}});
+    assert.equal(nodes.lastEvent.textContent, '未执行 · PLAYPAUSE');
+    assert.equal(nodes.notice.textContent, message);
+    assert.equal(nodes.btnKeyboard.textContent, '启用键盘');
     handlers.disconnect();
     assert.ok(nodes.videoCanvas.hidden && nodes.btnKeyboard.disabled);
 });

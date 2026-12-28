@@ -186,7 +186,9 @@ byId('closeProfile').onclick = () => dialog.close();
 byId('preset').onchange = event => {
     const next = GestureUI.preset(event.target.value, profileData);
     GestureUI.renderEditor(document, next, profileData.ranges);
-    byId('profileNote').textContent = '保存后生效。选择「当前配置」可以撤回本次修改。';
+    byId('profileNote').textContent = event.target.value === 'media'
+        ? '本机不支持媒体键时，请改用播放器自己的快捷键。例如用 space 暂停。'
+        : '保存后生效。选择「当前配置」可以撤回本次修改。';
 };
 form.addEventListener('submit', async event => {
     event.preventDefault();
