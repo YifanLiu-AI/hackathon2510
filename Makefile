@@ -13,7 +13,7 @@ format:
 
 test:
 	$(UV_TEST) python -B -m pytest -p no:cacheprovider -q
-	node --test tests/practice.test.cjs
+	node --test tests/*.test.cjs
 
 check: lint test
 	python3 -B scripts/build_practice.py --check

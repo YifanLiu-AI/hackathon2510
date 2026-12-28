@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WayToAGI 手势控制</title>
-    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="vendor/socket.io.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -294,11 +294,18 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="controller.css">
 </head>
 <body>
     <div id="app">
         <!-- 视频画面 -->
-        <img id="videoCanvas" alt="Camera Feed">
+        <img id="videoCanvas" alt="手势识别画面" hidden>
+        <section id="welcome">
+            <span>WayToAGI &nbsp; / &nbsp; MediaPipe</span>
+            <h1>用手势操作电脑</h1>
+            <p>启动摄像头，伸出食指，再试着捏合。<br>先看识别结果，准备好再启用鼠标或键盘。</p>
+        </section>
+        <div id="notice" role="status" aria-live="polite"></div>
 
         <!-- 加载动画 -->
         <div id="loading" class="loading">
@@ -313,7 +320,7 @@
                 <span>WayToAGI 手势控制</span>
             </div>
             <div class="header-actions">
-                <a class="btn btn-secondary" href="/gesture_config.html" target="_blank" rel="noopener" style="text-decoration:none">手势练习台 ↗</a>
+                <button class="btn btn-secondary" id="editProfile">手势配置</button>
                 <button class="btn btn-secondary" onclick="toggleSettings()">⚙️ 设置</button>
             </div>
         </div>
@@ -326,9 +333,13 @@
             <button id="btnMouse" class="btn btn-secondary" onclick="toggleMouse()" disabled>
                 🖱️ 启用鼠标
             </button>
+            <button id="btnKeyboard" class="btn btn-secondary" onclick="toggleKeyboard()" disabled>
+                启用键盘
+            </button>
             <button class="btn btn-secondary" onclick="toggleFlip()">
                 🔄 翻转画面
             </button>
+            <button id="pause" class="btn btn-danger" onclick="pauseControls()" hidden>暂停控制 · Esc</button>
         </div>
 
         <!-- 状态面板 -->
@@ -342,6 +353,10 @@
                 <span>鼠标控制</span>
             </div>
             <div class="status-item">
+                <div id="statusKeyboard" class="status-dot inactive"></div>
+                <span>键盘控制</span>
+            </div>
+            <div class="status-item">
                 <div id="statusFPS" class="status-dot inactive"></div>
                 <span id="fpsText">FPS: 0</span>
             </div>
@@ -349,19 +364,9 @@
 
         <!-- 手势提示 -->
         <div id="gestureHint" class="gesture-hint glass">
-            <h3>✋ 手势说明</h3>
-            <div class="gesture-item">
-                <span class="gesture-icon">👆</span>
-                <span>食指移动 - 控制鼠标</span>
-            </div>
-            <div class="gesture-item">
-                <span class="gesture-icon">👌</span>
-                <span>拇指碰中指尖 - 左键</span>
-            </div>
-            <div class="gesture-item">
-                <span class="gesture-icon">🤏</span>
-                <span>拇指碰中指中 - 右键</span>
-            </div>
+            <h3 id="poseName">伸出食指</h3>
+            <p id="gestureAction">让整只手入镜</p>
+            <p id="lastEvent" role="status"></p>
         </div>
 
         <!-- 设置面板 -->
@@ -382,11 +387,37 @@
                 <label for="edgeBoost">边缘加速: <span id="edgeValue">1.5</span></label>
                 <input type="range" id="edgeBoost" min="1.0" max="3.0" step="0.01" value="1.5">
             </div>
+            <a href="/gesture_config.html" target="_blank" rel="noopener">轨迹调参 ↗</a>
             <p id="savedState" role="status" aria-live="polite"></p>
             <button type="button" id="saveAgain" hidden>重新保存</button>
         </div>
     </div>
 
+    <dialog id="profileDialog" aria-labelledby="profileTitle">
+        <form id="profileForm">
+            <header><h2 id="profileTitle">手势配置</h2>
+                <button id="closeProfile" type="button" aria-label="关闭手势配置">关闭</button>
+            </header>
+            <div class="editor">
+                <label class="preset">选择预设
+                    <select id="preset">
+                        <option value="custom">当前配置</option>
+                        <option value="default">默认</option>
+                        <option value="browser">浏览器</option>
+                        <option value="media">媒体</option>
+                        <option value="productivity">生产力</option>
+                    </select>
+                </label>
+                <p>选择「快捷键」，填入 right、space 或 ctrl+s。macOS 上可用 command+s。</p>
+                <div id="mappingRows"></div>
+                <details><summary>识别阈值和滚动量</summary><div id="thresholdRows"></div></details>
+            </div>
+            <footer><p id="profileNote" role="status"></p>
+                <button type="submit" class="btn btn-primary">保存配置</button>
+            </footer>
+        </form>
+    </dialog>
+    <script src="controller.js"></script>
     <script src="settings_writer.js"></script>
     <script src="app.js"></script>
 </body>

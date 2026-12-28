@@ -41,8 +41,8 @@ jobs:
           ruff check app.py src tests scripts
           python -B scripts/build_practice.py --check
           node scripts/preview.cjs --check
-      - name: Settings, HTTP, replay and offline page
+      - name: Hand landmarks, input dispatch, controller and offline tools
         run: |
           python -B -m pytest -p no:cacheprovider -q
-          node --test tests/practice.test.cjs
+          node --test tests/*.test.cjs
           python -B scripts/release_bundle.py

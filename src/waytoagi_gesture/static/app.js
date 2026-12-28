@@ -5,6 +5,7 @@
 const state = {
     cameraRunning: false,
     mouseEnabled: false,
+    keyboardEnabled: false,
     flipped: true,
     connected: false
 };
@@ -58,150 +59,158 @@ function applySettingsToUI(settings) {
     elements.edgeValue.textContent = Number(settings.edge_boost).toFixed(2);
 }
 
+const byId = id => document.getElementById(id);
+const dialog = byId('profileDialog');
+const form = byId('profileForm');
+let profileData;
+let noticeTimer;
+let eventTimer;
+
+function notify(text) {
+    clearTimeout(noticeTimer);
+    byId('notice').textContent = text;
+    noticeTimer = setTimeout(() => { byId('notice').textContent = ''; }, 4200);
+}
+
+function showControls(data) {
+    if (typeof data.running !== 'boolean') return;
+    state.cameraRunning = data.running;
+    state.mouseEnabled = data.mouse_enabled;
+    state.keyboardEnabled = data.keyboard_enabled;
+    state.flipped = data.flipped;
+    const status = (id, active) => byId(id).className = 'status-dot ' + (active ? 'active' : 'inactive');
+    status('statusCamera', data.running);
+    elements.btnCamera.textContent = data.running ? '停止摄像头' : '启动摄像头';
+    elements.btnCamera.className = data.running ? 'btn btn-danger' : 'btn btn-primary';
+    for (const [key, id, label] of [['mouse', 'Mouse', '鼠标'], ['keyboard', 'Keyboard', '键盘']]) {
+        const enabled = data[key + '_enabled'];
+        const available = data[key + '_available'];
+        const button = byId('btn' + id);
+        status('status' + id, enabled);
+        button.disabled = !data.running || !available;
+        button.textContent = !available ? label + '仅预览' : (enabled ? '停用' : '启用') + label;
+        button.title = !available ? '检查本机桌面权限、配置和 PyAutoGUI 依赖' : '';
+        button.className = enabled ? 'btn btn-success' : 'btn btn-secondary';
+        button.setAttribute('aria-pressed', String(enabled));
+    }
+    byId('pause').hidden = !data.keyboard_enabled && !data.mouse_enabled;
+    byId('welcome').hidden = data.running;
+    elements.gestureHint.style.display = data.running && !elements.settingsPanel.classList.contains('active') ? 'block' : 'none';
+    if (!data.running) {
+        elements.videoCanvas.hidden = true;
+        elements.videoCanvas.removeAttribute('src');
+        elements.fpsText.textContent = 'FPS: 0';
+        status('statusFPS', false);
+        byId('lastEvent').textContent = '';
+    }
+}
+
 socket.on('connect', () => {
     state.connected = true;
     hideLoading();
 });
-
+socket.on('control_status', (data) => {
+    showControls(data);
+    if (data.message) notify(data.message);
+});
 socket.on('disconnect', () => {
     state.connected = false;
-    showLoading('连接断开，正在重连...');
+    showControls({running: false, mouse_enabled: false, keyboard_enabled: false});
+    showLoading('连接断开，正在重连…');
 });
-
+socket.on('connect_error', () => showLoading('正在连接本机服务，请检查终端…'));
 socket.on('video_frame', (data) => {
+    if (!state.cameraRunning || !data.controls?.running) return;
     if (data.image) {
         elements.videoCanvas.src = 'data:image/jpeg;base64,' + data.image;
+        elements.videoCanvas.hidden = false;
     }
-
     if (data.fps !== undefined) {
-        elements.fpsText.textContent = `FPS: ${data.fps}`;
+        elements.fpsText.textContent = 'FPS: ' + data.fps;
         elements.statusFPS.className = data.fps > 20 ? 'status-dot active' : 'status-dot inactive';
     }
-
-    if (data.gesture && data.gesture.click) {
-        showClickFeedback(data.gesture.click);
+    const [pose, action, result] = GestureUI.preview(data.gesture, data.controls);
+    byId('poseName').textContent = pose;
+    byId('gestureAction').textContent = action;
+    if (result) {
+        clearTimeout(eventTimer);
+        byId('lastEvent').textContent = result;
+        eventTimer = setTimeout(() => { byId('lastEvent').textContent = ''; }, 1600);
     }
 });
 
+async function command(path) {
+    try {
+        const result = await api.post(path);
+        showControls(result);
+        if (result.message) notify(result.message);
+        return result.success;
+    } catch {
+        notify('操作未确认，请检查本机服务');
+        return false;
+    }
+}
+
 async function toggleCamera() {
-    if (state.cameraRunning) {
-        try {
-            const result = await api.post('/api/camera/stop');
-            if (!result.success) {
-                return;
-            }
-            state.cameraRunning = false;
-            elements.btnCamera.textContent = '📷 启动摄像头';
-            elements.btnCamera.className = 'btn btn-primary';
-            elements.btnMouse.disabled = true;
-            elements.statusCamera.className = 'status-dot inactive';
-            state.mouseEnabled = false;
-            elements.btnMouse.textContent = '🖱️ 启用鼠标';
-            elements.btnMouse.className = 'btn btn-secondary';
-            elements.statusMouse.className = 'status-dot inactive';
-            elements.gestureHint.style.display = 'none';
-        } catch (error) {
-            console.error('停止摄像头失败:', error);
-        }
-        return;
-    }
-
-    showLoading('正在启动摄像头...');
-    try {
-        const result = await api.post('/api/camera/start');
-        if (!result.success) {
-            alert('启动摄像头失败: ' + result.message);
-            hideLoading();
-            return;
-        }
-
-        state.cameraRunning = true;
-        elements.btnCamera.textContent = '⏹️ 停止摄像头';
-        elements.btnCamera.className = 'btn btn-danger';
-        elements.btnMouse.disabled = !result.mouse_available;
-        elements.btnMouse.textContent = result.mouse_available ? '🖱️ 启用鼠标' : '仅演示手势';
-        elements.statusCamera.className = 'status-dot active';
-        hideLoading();
-    } catch (error) {
-        console.error('启动摄像头失败:', error);
-        hideLoading();
-    }
+    if (elements.btnCamera.disabled) return;
+    elements.btnCamera.disabled = true;
+    if (!state.cameraRunning) showLoading('正在启动摄像头…');
+    await command(state.cameraRunning ? '/api/camera/stop' : '/api/camera/start');
+    elements.btnCamera.disabled = false;
+    if (state.connected) hideLoading();
 }
-
-async function toggleMouse() {
-    try {
-        const result = await api.post('/api/mouse/toggle');
-        if (!result.success) {
-            alert(result.message || '切换鼠标控制失败');
-            return;
-        }
-
-        state.mouseEnabled = result.enabled;
-        elements.btnMouse.textContent = result.enabled ? '🖱️ 停用鼠标' : '🖱️ 启用鼠标';
-        elements.btnMouse.className = result.enabled ? 'btn btn-success' : 'btn btn-secondary';
-        elements.statusMouse.className = result.enabled ? 'status-dot active' : 'status-dot inactive';
-        elements.gestureHint.style.display = result.enabled ? 'block' : 'none';
-    } catch (error) {
-        console.error('切换鼠标控制失败:', error);
-    }
-}
-
-async function toggleFlip() {
-    try {
-        const result = await api.post('/api/settings/flip');
-        if (result.success) {
-            state.flipped = result.flipped;
-        }
-    } catch (error) {
-        console.error('翻转画面失败:', error);
-    }
-}
-
+function toggleMouse() { return command('/api/mouse/toggle'); }
+function toggleKeyboard() { return command('/api/keyboard/toggle'); }
+function toggleFlip() { return command('/api/settings/flip'); }
+function pauseControls() { return command('/api/controls/disarm'); }
 function toggleSettings() {
-    const panel = elements.settingsPanel;
-    const hint = elements.gestureHint;
+    const visible = elements.settingsPanel.classList.toggle('active');
+    elements.gestureHint.style.display = !visible && state.cameraRunning ? 'block' : 'none';
+}
 
-    if (panel.classList.contains('active')) {
-        panel.classList.remove('active');
-        if (state.mouseEnabled) {
-            hint.style.display = 'block';
+byId('editProfile').onclick = async () => {
+    if ((state.mouseEnabled || state.keyboardEnabled) && !await pauseControls()) return;
+    try {
+        const res = await fetch('/api/gestures', {cache: 'no-store'});
+        if (!res.ok) throw new Error();
+        profileData = await res.json();
+        GestureUI.renderEditor(document, profileData.profile, profileData.ranges);
+        byId('preset').value = 'custom';
+        byId('profileNote').textContent = '保存后请重新启用需要的控制。';
+        dialog.showModal();
+    } catch {
+        notify('无法读取手势配置，请检查本机服务');
+    }
+};
+byId('closeProfile').onclick = () => dialog.close();
+byId('preset').onchange = event => {
+    const next = GestureUI.preset(event.target.value, profileData);
+    GestureUI.renderEditor(document, next, profileData.ranges);
+    byId('profileNote').textContent = '保存后生效。选择「当前配置」可以撤回本次修改。';
+};
+form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('[type=submit]');
+    button.disabled = true;
+    try {
+        const res = await fetch('/api/gestures', {
+            method: 'PUT', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(GestureUI.readEditor(new FormData(form)))
+        });
+        const data = await res.json();
+        if (!data.success) {
+            byId('profileNote').textContent = data.message;
+            return;
         }
-        return;
+        showControls(data);
+        dialog.close();
+        notify(data.message);
+    } catch {
+        byId('profileNote').textContent = '保存未确认，请重新打开配置查看。';
+    } finally {
+        button.disabled = false;
     }
-
-    panel.classList.add('active');
-    hint.style.display = 'none';
-}
-
-function showClickFeedback(clickType) {
-    const feedback = document.createElement('div');
-    feedback.style.position = 'fixed';
-    feedback.style.top = '50%';
-    feedback.style.left = '50%';
-    feedback.style.transform = 'translate(-50%, -50%)';
-    feedback.style.padding = '20px 40px';
-    feedback.style.borderRadius = '16px';
-    feedback.style.fontSize = '24px';
-    feedback.style.fontWeight = 'bold';
-    feedback.style.color = 'white';
-    feedback.style.zIndex = '1000';
-    feedback.style.pointerEvents = 'none';
-    feedback.style.animation = 'fadeOut 0.5s ease-out';
-    feedback.className = 'glass';
-
-    if (clickType === 'left') {
-        feedback.textContent = '🖱️ 左键';
-        feedback.style.background = 'rgba(0, 122, 255, 0.3)';
-    } else {
-        feedback.textContent = '🖱️ 右键';
-        feedback.style.background = 'rgba(88, 86, 214, 0.3)';
-    }
-
-    document.body.appendChild(feedback);
-    setTimeout(() => {
-        document.body.removeChild(feedback);
-    }, 500);
-}
+});
 
 function showLoading(message = '正在加载...') {
     elements.loading.style.display = 'block';
@@ -239,22 +248,12 @@ elements.edgeBoost.addEventListener('input', (e) => {
     writer.change({ edge_boost: value });
 });
 
-const style = document.createElement('style');
-style.textContent = `
-    @keyframes fadeOut {
-        from {
-            opacity: 1;
-            transform: translate(-50%, -50%) scale(1);
-        }
-        to {
-            opacity: 0;
-            transform: translate(-50%, -50%) scale(1.2);
-        }
-    }
-`;
-document.head.appendChild(style);
-
 document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        if (state.mouseEnabled || state.keyboardEnabled) pauseControls();
+        return;
+    }
+    if (state.keyboardEnabled || dialog.open || !state.connected) return;
     if (e.repeat || e.target.isContentEditable || e.target.matches?.('input, textarea, select')) return;
     if (window.getSelection()?.toString()) return;
     if ((e.ctrlKey || e.metaKey) && e.key === 'm') {

@@ -21,13 +21,16 @@ FILES = (
     "scripts/release_bundle.py", "scripts/test.py",
     "tests/test_config.py", "tests/test_settings_store.py", "tests/test_doctor.py",
     "tests/test_practice.py", "tests/test_bundle.py", "tests/test_web_settings.py",
-    "tests/practice.test.cjs",
+    "tests/practice.test.cjs", "tests/test_gestures.py", "tests/test_service.py",
+    "tests/test_controller.py", "tests/controller.test.cjs", "docs/demos/controls.svg",
 ) + tuple(
     "src/waytoagi_gesture/" + item
     for item in (
         "__init__.py", "__main__.py", "config.py", "doctor.py", "service.py", "settings_store.py",
         "cli.py", "web.py", "mapping.py", "practice/index.html", "practice/model.js",
         "practice/styles.css", "practice/ui.js", "static/index.html", "static/app.js",
+        "gestures.py", "static/controller.js", "static/controller.css",
+        "static/vendor/socket.io.min.js", "static/vendor/LICENSE",
         "static/settings_writer.js", "static/gesture_config.html",
     )
 )

@@ -5,10 +5,12 @@ services:
       dockerfile: Dockerfile
     image: waytoagi-gesture:latest
     container_name: waytoagi-gesture
+    tty: true
     ports:
       - "127.0.0.1:5000:5000"
     environment:
       - DISABLE_MOUSE=1
+      - DISABLE_KEYBOARD=1
       - HOST=0.0.0.0
     volumes:
       - ./data:/app/data

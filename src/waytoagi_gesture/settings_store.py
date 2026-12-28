@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import math
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+
+from .gestures import normalize_profile
 
 DEFAULT_SETTINGS = {
     "smoothing": 0.3,
@@ -61,6 +64,10 @@ class SettingsStore:
                 )
                 """
             )
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS gesture_profile ("
+                "id INTEGER PRIMARY KEY CHECK(id = 1), profile TEXT NOT NULL)"
+            )
             for key, value in DEFAULT_SETTINGS.items():
                 conn.execute(
                     "INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, ?)",
@@ -84,3 +91,17 @@ class SettingsStore:
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                     (key, value),
                 )
+
+    def load_profile(self) -> dict:
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT profile FROM gesture_profile WHERE id=1").fetchone()
+        return normalize_profile(json.loads(row[0]) if row else {})
+
+    def save_profile(self, values: dict):
+        profile = json.dumps(normalize_profile(values), sort_keys=True)
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "INSERT INTO gesture_profile(id, profile) VALUES(1, ?) "
+                "ON CONFLICT(id) DO UPDATE SET profile=excluded.profile",
+                (profile,),
+            )

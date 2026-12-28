@@ -1,72 +1,71 @@
-# WayToAGI · 手势控制
+# WayToAGI Gesture Control
 
-**抬手指向屏幕上的一个按钮，光标却在边缘抖个不停？** 先用鼠标或手指画个 8，看看哪种速度既跟手又能停稳。找到合适的设置，再接上摄像头，用食指移动光标。
+**用摄像头识别手势，控制电脑的鼠标和键盘。** 伸出食指移动光标，拇指碰一下中指尖就能点击。演讲时，把「拇指和食指捏合」绑定到方向键，站在屏幕旁也能翻页。
 
-[![CI](https://github.com/YifanLiu-AI/hackathon2510/actions/workflows/ci.yml/badge.svg)](https://github.com/YifanLiu-AI/hackathon2510/actions/workflows/ci.yml) [![Offline HTML](docs/badges/portable.svg)](src/waytoagi_gesture/static/gesture_config.html) [![Python 3.10–3.12](docs/badges/python.svg)](pyproject.toml) [![MIT](docs/badges/license.svg)](LICENSE)
+[![CI](https://github.com/YifanLiu-AI/hackathon2510/actions/workflows/ci.yml/badge.svg)](https://github.com/YifanLiu-AI/hackathon2510/actions/workflows/ci.yml) [![Python 3.10–3.12](docs/badges/python.svg)](pyproject.toml) [![MIT](docs/badges/license.svg)](LICENSE)
 
-**[下载手势练习台](https://github.com/YifanLiu-AI/hackathon2510/raw/refs/heads/main/src/waytoagi_gesture/static/gesture_config.html)** · [使用摄像头](#用手势操作) · [复现与开发](docs/REPRODUCE.md) · [项目需求](docs/PRD.md)
+[启动控制台](#启动控制台) · [手势对照表](#手势对照表) · [设置快捷键](#设置快捷键) · [安装和排错](docs/REPRODUCE.md) · [需求与验收](docs/PRD.md)
 
-[![画个 8 时，橙色虚线代表指尖，绿色实线是光标。默认设置下，从一次大幅移动到接近目标需要 9 帧。](docs/demos/practice.svg)](src/waytoagi_gesture/static/gesture_config.html)
+![手势控制示意图。摄像头识别手指姿势，控制电脑上的指针、点击与快捷键](docs/demos/controls.svg)
 
-## 先试一条轨迹
+## 启动控制台
 
-1. 保存 `gesture_config.html`，直接用浏览器打开。练习台可以断网使用，无需安装 Python。点「播放」，看绿色光标跟随橙色指尖。
-2. 切换「稳一点」和「快一点」，比较同一条线的转弯和收尾。还可以在画板上按住拖动，松手后用进度条逐帧看。
-3. 选「试试四边」，把「边缘加速」从 1.5 调到 3.0。指尖停在画面宽度的 88% 时，目标位置从 **92.5%** 移到 **97.1%**。
-4. 点「下载设置」。下一次把文件导入练习台，就能继续调。文件里只有三个数字，手绘轨迹随页面关闭而消失。
-
-| 我想要的手感 | 跟随速度 | 停住时的抖动 | 跟上目标 |
-|---|---:|---:|---:|
-| 稳一点 | 0.1 | 1.6 像素 | 30 帧 |
-| 平衡 | 0.3 | 4.6 像素 | 9 帧 |
-| 快一点 | 0.7 | 11.6 像素 | 3 帧 |
-
-这些数字来自练习台内置的三组固定动作，用来比较设置。模拟画面为 1280 × 720，每秒 30 帧。测量从指尖坐标开始，摄像头和手部识别的耗时需要单独测量。[查看测量方法](docs/REPRODUCE.md#三项手感指标)
-
-## 用手势操作
-
-准备一台有摄像头的电脑、Git 和 [uv](https://docs.astral.sh/uv/)。首次启动建议用 Python 3.11。先在控制台看手势反馈，保持系统鼠标关闭。
+准备一台有摄像头的电脑，安装 [uv](https://docs.astral.sh/uv/)。在要操作的电脑上打开终端，运行以下命令。
 
 ```bash
 git clone https://github.com/YifanLiu-AI/hackathon2510.git
 cd hackathon2510
 uv sync --locked --python 3.11
-uv run --locked --python 3.11 python app.py doctor
+uv run --locked --python 3.11 python app.py
 ```
 
-[uv.lock](uv.lock) 已固定摄像头所用的 [MediaPipe Hands](https://github.com/google-ai-edge/mediapipe/blob/v0.10.21/mediapipe/python/solutions/hands.py) 与 OpenCV。默认只在本机打开，鼠标控制默认关闭。在 macOS 或 Linux 上运行以下命令。Windows 请看 [PowerShell 示例](docs/REPRODUCE.md#摄像头控制台)。
+1. 打开 [本机控制台](http://127.0.0.1:5000)，点 **启动摄像头**。让整只手入镜。看到手上的 21 个关键点后，试试移动食指、用拇指碰中指尖再松开。
+2. 看画面里的识别结果。方向不顺手时点 **翻转画面**。这时电脑还不会执行点击或按键。
+3. 想用手指点按钮，点 **启用鼠标**。想发快捷键，点 **启用键盘**。两项可以单独开关。每次启用或手部重新入镜后先伸出食指，再做手势。做完先松开，再做下一次。
+4. 要暂停操作，回到控制台按 `Esc`。结束时点 **停止摄像头**，再回到终端按 `Ctrl+C` 退出服务。
 
-```bash
-HOST=127.0.0.1 CORS_ORIGIN=http://127.0.0.1:5000 DISABLE_MOUSE=1 uv run --locked --python 3.11 python app.py
-```
+## 手势对照表
 
-打开 [本机控制台](http://127.0.0.1:5000)，点「手势练习台」。导入刚才保存的设置，再点「应用到控制台」。返回控制台后，点「启动摄像头」。
+| 手怎么动 | 默认动作 |
+| --- | --- |
+| 移动食指尖 | 移动光标 |
+| 拇指尖碰中指尖 | 左键单击 |
+| 拇指尖碰中指中间的关节 | 右键单击 |
+| 握拳一次 | 左键单击 |
+| 握拳、松开、再握拳 | 双击，默认间隔不超过 0.4 秒 |
+| 食指与中指比出 V 字 | 右键单击 |
+| 竖起拇指 | 向上滚动 |
+| 拇指和食指捏合 | 发送 `Ctrl+C`，在多数 Windows 和 Linux 编辑器中可复制选中的文字 |
 
-| 手势 | 作用 |
-|---|---|
-| 食指指尖移动 | 决定光标位置，移进中心虚线圈时光标停留 |
-| 拇指轻碰中指指尖，再分开 | 左键 |
-| 拇指轻碰中指中间的关节，再分开 | 右键 |
+握一次拳后，程序会等一小会儿，看你是否还会握第二次。想立即单击，直接让拇指碰中指尖。三指、张掌、拇指向下和单独伸出小拇指也能绑定动作，默认留空。
 
-`DISABLE_MOUSE=1` 时只演示手势。准备好使用系统鼠标后，先停止摄像头和服务，按[运行说明](docs/REPRODUCE.md#摄像头控制台)单独启用。练习台始终只在画板内显示光标。
+## 设置快捷键
 
-## 复查设置或参与开发
+**试一次隔空翻页。** 打开一份两页以上的演示文稿，在控制台点 **手势配置**。在「捏合」一行选「快捷键」，填入 `right`（右方向键），点 **保存配置**。点 **启用键盘**，再切到幻灯片放映窗口。把拇指和食指捏合一次，再松开，幻灯片就会收到一次右方向键。只想翻页时，可以一直关着鼠标控制。
 
-已经下载源码？用标准库就能检查[这份偏稳的设置](examples/steady.json)，无需安装相机依赖。
+| 选择预设 | 捏合时发送 | 可以用来做什么 |
+| --- | --- | --- |
+| 默认 | `ctrl+c` | 复制已选中的文字 |
+| 浏览器 | `ctrl+tab` | 切换到下一个标签页 |
+| 媒体 | `playpause` | 播放或暂停 |
+| 生产力 | `ctrl+s` | 保存正在编辑的文档 |
 
-```bash
-python3 -B app.py profile examples/steady.json
-```
+快捷键由当前应用解释。macOS 上想复制文字，可把绑定改成 `command+c`。在 **手势配置** 中还能调接触阈值、冷却时间和滚动量。配置保存在本机 SQLite 数据库，保存后需要重新启用想用的控制项。
 
-预期输出为 `{"edge_boost": 1.5, "power_factor": 2.0, "smoothing": 0.1}`。要一起核对单文件页面、示意图、配置保存和回放结果，准备 Python 3.10–3.12 与 Node.js 22+ 后执行 `python3 -B scripts/test.py`。
+## 工作原理
 
-| 目录 | 用途 |
-|---|---|
-| [practice/](src/waytoagi_gesture/practice/) | 练习台界面、三条样例轨迹和手感测量 |
-| [static/](src/waytoagi_gesture/static/) | 单文件练习台和摄像头控制台 |
-| [mapping.py](src/waytoagi_gesture/mapping.py) | 真实服务使用的指尖映射与平滑计算 |
-| [scripts/](scripts/) | 重建页面、更新示意图、测试和打包 |
-| [tests/](tests/) | 浏览器模型与 Python 逐帧对照、SQLite 和 HTTP 测试 |
-| [复现指南](docs/REPRODUCE.md) | 环境变量、API、容器、诊断和发布包 |
+[OpenCV](https://github.com/opencv/opencv) 读取摄像头画面，[MediaPipe Hands](https://github.com/google-ai-edge/mediapipe) 找出手部关键点。Python 将食指位置映射到屏幕坐标，识别手势并查找绑定。启用控制后，PyAutoGUI 在当前桌面执行相应操作。浏览器通过 Flask 和 Socket.IO 显示实时画面、帧率和动作反馈。
 
-摄像头模式使用 [MediaPipe Hands](https://github.com/google-ai-edge/mediapipe) 跟踪手部 21 个关键点，[OpenCV](https://github.com/opencv/opencv) 处理画面，[Flask](https://github.com/pallets/flask) 和 [Flask-SocketIO](https://github.com/miguelgrinberg/Flask-SocketIO) 负责控制台。代码以 [MIT](LICENSE) 许可提供。
+| 想了解什么 | 从哪里看 |
+| --- | --- |
+| 一帧画面怎样变成一次点击 | [摄像头服务](src/waytoagi_gesture/service.py) · [手势识别](src/waytoagi_gesture/gestures.py) · [光标映射](src/waytoagi_gesture/mapping.py) |
+| 如何接入自己的控制台 | [Web 接口](src/waytoagi_gesture/web.py) · [控制台源码](src/waytoagi_gesture/static/) |
+| 如何复现和测试 | [环境锁文件](uv.lock) · [自动测试](tests/) · [复现指南](docs/REPRODUCE.md) |
+
+## 项目起源
+
+这是我第一次参加黑客松的作品，诞生于 2025 年 10 月 26 日的 WaytoAGI 广州站。谢谢 [@FILPPED-jin](https://github.com/FILPPED-jin) 的帮助和鼓励，让我的第一次黑客松有了这么好的回忆。
+
+[比赛原版（`test` 分支）](https://github.com/YifanLiu-AI/hackathon2510/tree/db4b539ff93be09cde3a4c23585e15519c6face0)实现了食指移动和拇指碰中指点击。当前版本补齐了[原始设计](https://github.com/YifanLiu-AI/hackathon2510/blob/db4b539ff93be09cde3a4c23585e15519c6face0/README.md)中列出的五种核心手势、四套预设与自定义快捷键。
+
+[比赛版界面源码](https://github.com/YifanLiu-AI/hackathon2510/blob/db4b539ff93be09cde3a4c23585e15519c6face0/static/index.html) · [MIT 许可证](LICENSE)

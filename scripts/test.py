@@ -1,4 +1,4 @@
-"""Exercise the portable page from any directory, with no camera or Python packages."""
+"""Exercise gestures and the console from any directory, with no camera or Python packages."""
 
 import os
 import shutil
@@ -18,7 +18,7 @@ def main() -> None:
         [sys.executable, "-B", "scripts/build_practice.py", "--check"],
         [node, "scripts/preview.cjs", "--check"],
         [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-v"],
-        [node, "--test", "tests/practice.test.cjs"],
+        [node, "--test", "tests/practice.test.cjs", "tests/controller.test.cjs"],
     ):
         subprocess.run(command, cwd=ROOT, env=env, check=True)
 

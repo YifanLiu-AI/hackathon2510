@@ -10,6 +10,9 @@ class DemoService:
     def __init__(self):
         self.settings = dict(DEFAULT_SETTINGS)
 
+    def apply_profile(self, **values):
+        self.profile = values
+
     def apply_settings(self, **values):
         self.settings.update(values)
 
