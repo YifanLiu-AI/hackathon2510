@@ -29,7 +29,7 @@ const GestureUI = (() => {
     }
 
     function preview(gesture, controls) {
-        if (!gesture) return ['等待手部入镜', '让手腕和五指都出现在画面里', ''];
+        if (!gesture) return ['未识别到手', '', ''];
         const {pose, type, shortcut, fired} = gesture;
         const label = labels[pose] || '食指移动';
         const action = shortcut || type || controls.profile?.[pose];
@@ -57,7 +57,6 @@ const GestureUI = (() => {
             select.value = Object.hasOwn(actions, value) ? value : 'shortcut';
             keys.name = key + '_keys';
             keys.maxLength = 48;
-            keys.placeholder = '例如 right';
             keys.autocomplete = 'off';
             keys.spellcheck = false;
             keys.setAttribute('aria-label', label + '的快捷键');

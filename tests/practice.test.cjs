@@ -90,6 +90,8 @@ function harness(online = false) {
   let serial = 0;
   function element() {
     return {
+      children: [], append(node) { this.children.push(node); }, replaceChildren(...nodes) { this.children = nodes; },
+      removeAttribute(key) { delete this.attrs[key]; },
       attrs: {}, style: {}, dataset: {}, classList: {toggle() {}}, hidden: false,
       setAttribute(k, v) { this.attrs[k] = String(v); },
       setPointerCapture() {}, hasPointerCapture() { return false; },
@@ -114,6 +116,7 @@ function harness(online = false) {
     requestAnimationFrame(f) { raf.set(++serial, f); return serial; },
     cancelAnimationFrame(id) { raf.delete(id); },
     document: {
+      createElement: element,
       addEventListener(key, handler) { handlers[key] = handler; },
       querySelectorAll(selector) { return actions[selector.slice(6, -1)]; },
       getElementById: byId
@@ -157,9 +160,12 @@ test('offline startup, presets, scrub, playback, custom drawing and reset', () =
   pad.onpointerup({...input, clientX: 300, type: 'pointerup'});
   assert.equal(actions.route.at(-1).hidden, false);
   assert.ok(Number(byId('seek').max) > 1);
-  const before = byId('finger').attrs.points;
+  const before = byId('finger').textContent;
+  assert.equal(before, '1200.0');
+  assert.ok(byId('cursor').textContent);
+  assert.ok(byId('delta').textContent);
   byId('reset').onclick();
-  assert.equal(byId('finger').attrs.points, before);
+  assert.equal(byId('finger').textContent, before);
   assert.equal(byId('catch').textContent, 9);
   assert.equal(byId('online').hidden, true);
   assert.equal(calls.length, 0);
@@ -192,4 +198,32 @@ test('a local web session only reads and writes settings on request', async () =
   assert.deepEqual(calls.map(c => c.path), ['/api/settings', '/api/settings']);
   assert.equal(calls[1].method, 'POST');
   assert.deepEqual(JSON.parse(calls[1].body), {...m.defaults, smoothing: 0.2});
+});
+
+test('keyboard samples use the current frame and stay inside the field', () => {
+  const {byId} = harness();
+  const pad = byId('pad');
+  const input = {key: 'ArrowLeft', shiftKey: true, preventDefault() {}};
+  for (let i = 0; i < 12; i++) pad.onkeydown(input);
+  assert.equal(byId('finger').textContent, '0.0');
+  assert.equal(byId('seek').max, '12');
+  pad.onkeydown({...input, key: 'ArrowRight'});
+  assert.equal(byId('finger').textContent, '128.0');
+});
+
+test('full trajectory table preserves coordinates and drives frame selection', () => {
+  const {byId, actions} = harness();
+  const history = byId('history');
+  history.open = true;
+  history.ontoggle();
+  const rows = byId('historyRows').children;
+  assert.equal(rows.length, 181);
+  assert.equal(rows[180].attrs['aria-current'], 'true');
+  rows[6].children[0].children[0].onclick();
+  assert.equal(byId('seek').value, '6');
+  assert.equal(rows[6].attrs['aria-current'], 'true');
+  assert.equal(rows[180].attrs['aria-current'], undefined);
+  assert.equal(rows[6].children[1].textContent, [byId('finger').textContent, byId('fingerY').textContent].join(', '));
+  actions.route[1].onclick();
+  assert.equal(byId('historyRows').children.length, 136);
 });

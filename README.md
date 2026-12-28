@@ -2,11 +2,9 @@
 
 **用摄像头识别手势，控制电脑的鼠标和键盘。** 伸出食指移动光标，拇指碰一下中指尖就能点击。演讲时，把「拇指和食指捏合」绑定到方向键，站在屏幕旁也能翻页。
 
-[![CI](https://github.com/YifanLiu-AI/hackathon2510/actions/workflows/ci.yml/badge.svg)](https://github.com/YifanLiu-AI/hackathon2510/actions/workflows/ci.yml) [![Python 3.10–3.12](docs/badges/python.svg)](pyproject.toml) [![MIT](docs/badges/license.svg)](LICENSE)
+[`CI`](https://github.com/YifanLiu-AI/hackathon2510/actions/workflows/ci.yml)  [`Python 3.10–3.12`](pyproject.toml)  [`MIT`](LICENSE)
 
 [启动控制台](#启动控制台) · [手势对照表](#手势对照表) · [设置快捷键](#设置快捷键) · [安装和排错](docs/REPRODUCE.md) · [需求与验收](docs/PRD.md)
-
-![手势控制示意图。摄像头识别手指姿势，控制电脑上的指针、点击与快捷键](docs/demos/controls.svg)
 
 ## 启动控制台
 

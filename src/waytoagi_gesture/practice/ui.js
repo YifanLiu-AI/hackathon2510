@@ -25,23 +25,58 @@
     label.classList.toggle('error', error);
   }
 
-  const line = (sequence, key) => sequence.filter(row => row[key]).map(
-    row => row[key].map(v => v.toFixed(1)).join(',')
-  ).join(' ');
+  function coordinates(id, point) {
+    byId(id).textContent = point ? point[0].toFixed(1) : '—';
+    byId(id + 'Y').textContent = point ? point[1].toFixed(1) : '—';
+  }
+
+  const history = byId('history');
+  const table = byId('historyRows');
+  let activeFrame;
+
+  function markFrame() {
+    if (!history.open || drawing) return;
+    activeFrame?.removeAttribute('aria-current');
+    activeFrame = table.children[index];
+    activeFrame?.setAttribute('aria-current', 'true');
+  }
+
+  function listFrames() {
+    if (!history.open) return;
+    byId('historyData').hidden = Boolean(drawing);
+    if (drawing) return;
+    const rows = frames.map((frame, i) => {
+      const tr = document.createElement('tr');
+      const label = document.createElement('th');
+      label.scope = 'row';
+      const jump = document.createElement('button');
+      jump.textContent = String(i + 1);
+      jump.setAttribute('aria-label', '定位第 ' + (i + 1) + ' 帧');
+      jump.onclick = () => { pause(); index = i; draw(); };
+      label.append(jump);
+      tr.append(label);
+      for (const pair of [frame.finger, frame.goal, frame.cursor]) {
+        const td = document.createElement('td');
+        td.textContent = pair ? pair.map(v => v.toFixed(1)).join(', ') : '—';
+        tr.append(td);
+      }
+      return tr;
+    });
+    table.replaceChildren(...rows);
+    markFrame();
+  }
+  history.ontoggle = listFrames;
 
   function draw() {
+    markFrame();
     const row = frames[index];
-    const past = frames.slice(0, index + 1);
-    byId('finger').setAttribute('points', line(past, 'finger'));
-    byId('cursor').setAttribute('points', line(past, 'cursor'));
-    byId('dot').setAttribute('cx', row.finger[0]);
-    byId('dot').setAttribute('cy', row.finger[1]);
-    byId('pin').style.display = row.cursor ? '' : 'none';
-    if (row.cursor) byId('pin').setAttribute('transform', 'translate(' + row.cursor.join(' ') + ')');
-    byId('position').textContent = row.cursor ? row.cursor.join(', ') + ' px' : '等待移出中心';
-    byId('hint').textContent = drawing ? '松手完成记录，最多 15 秒' :
-      !row.goal ? '进入中心停留区，光标保持原位' :
-      route === 'custom' ? '已保留这条线。重新拖动可再画一条。' : '按住并拖动，画一条自己的轨迹';
+    coordinates('finger', row.finger);
+    coordinates('goal', row.goal);
+    coordinates('cursor', row.cursor);
+    coordinates('delta', row.goal && row.cursor ?
+      row.goal.map((v, axis) => v - row.cursor[axis]) : null);
+    byId('hint').textContent = drawing ? '采样中 · 上限 15 秒' :
+      !row.goal ? '中心停留' : route === 'custom' ? '自定义轨迹' : '模拟轨迹';
     byId('frame').textContent = '第 ' + (index + 1) + ' 帧';
     seek.value = String(index);
     seek.setAttribute('aria-valuetext', '第 ' + (index + 1) + ' 帧，共 ' + frames.length + ' 帧');
@@ -53,7 +88,6 @@
     frames = M.replay(points, settings);
     seek.max = String(frames.length - 1);
     index = Math.min(index, frames.length - 1);
-    byId('ghost').setAttribute('points', line(frames, 'finger'));
     for (const button of actions('route')) {
       button.hidden = button.dataset.route === 'custom' && !custom.length;
       button.setAttribute('aria-pressed', String(button.dataset.route === route));
@@ -69,13 +103,7 @@
     byId('scatter').textContent = scatter.toFixed(1);
     byId('catch').textContent = catchUp;
     byId('reach').textContent = (reach * 100).toFixed(1) + '%';
-    const tips = {
-      loops: '光标在中心虚线圈内停住，移出后继续跟随。',
-      stop: '把跟随速度从 0.3 调到 0.7，观察光标停下来的最后两秒。',
-      edges: '试着把边缘加速调到 3.0，比较光标距离屏幕边缘还有多远。',
-      custom: '试着切换「稳一点」和「快一点」，用同一条手绘轨迹比较。'
-    };
-    byId('tip').textContent = tips[route];
+    listFrames();
     draw();
   }
 
@@ -162,6 +190,22 @@
     else drawing.raf = requestAnimationFrame(sample);
   }
 
+  // Keyboard input adds one sample per press, using the same normalized coordinates.
+  pad.onkeydown = event => {
+    if (drawing) return;
+    const move = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+    if (!move || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    pause();
+    if (route !== 'custom' || custom.length >= maxSamples) custom = [points[index]];
+    const step = event.shiftKey ? 0.10 : 0.02;
+    custom.push(custom.at(-1).map((value, i) => M.clamp(value + move[i] * step)));
+    route = 'custom';
+    points = custom;
+    index = custom.length - 1;
+    render();
+  };
+
   pad.onpointerdown = e => {
     if (drawing || e.button !== 0) return;
     pause();
@@ -192,7 +236,7 @@
     }
   });
 
-  function update(next, label = '可下载设置，稍后继续使用。') {
+  function update(next, label = '参数已修改') {
     settings = M.validate(next);
     revision++;
     message(label);
@@ -204,7 +248,7 @@
   for (const key of Object.keys(settings)) {
     byId(key).oninput = e => update({...settings, [key]: Math.round(100 * Number(e.target.value)) / 100});
   }
-  byId('reset').onclick = () => update(M.defaults, '已恢复默认参数，当前轨迹保留。');
+  byId('reset').onclick = () => update(M.defaults, '已恢复默认参数');
   byId('save').onclick = () => {
     const file = new Blob([JSON.stringify(settings, null, 2) + '\n'], {type: 'application/json'});
     const href = URL.createObjectURL(file);
@@ -215,7 +259,7 @@
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(href), 30000);
-    message('已请求下载 gesture-settings.json，文件里只有三个参数。');
+    message('已请求下载 gesture-settings.json');
   };
   byId('open').onclick = () => byId('file').click();
   byId('file').onchange = async event => {
@@ -224,13 +268,13 @@
     if (!file) return;
     const request = ++revision;
     try {
-      if (file.size > 4096) throw Error('请选择不超过 4 KiB 的设置文件。');
+      if (file.size > 4096) throw Error('文件超过 4 KiB。');
       const text = await file.text();
       if (revision !== request) return;
-      update(JSON.parse(text), '已读入设置，轨迹保持不变。');
+      update(JSON.parse(text), '已导入设置');
     } catch (error) {
       if (revision === request) message(error instanceof SyntaxError ?
-        '读取失败。请使用下载的 JSON 设置文件。' : error.message, true);
+        '读取失败，JSON 格式无效。' : error.message, true);
     }
   };
 
@@ -252,7 +296,7 @@
         if (!response.ok || !data.success) throw Error(data.message || '控制台没有接受这组参数。');
         update(data.settings, save ? '已保存到本机控制台。' : '已读取控制台的当前设置。');
       } catch (error) {
-        if (request === revision) message('请检查本机服务。' + error.message, true);
+        if (request === revision) message('控制台同步失败。' + error.message, true);
       } finally {
         byId('apply').disabled = byId('read').disabled = false;
       }

@@ -49,10 +49,16 @@ test('the console connects, shows frames, pauses with Esc and blocks its shortcu
     const posts = [];
     const handlers = {};
     const listeners = {};
+    let focused = '';
+    let reconnects = 0;
     for (const [, id] of source('index.html').matchAll(/\bid="([^"]+)"/g)) {
         assert.ok(!(id in nodes), id);
         nodes[id] = {
-            style: {}, classList: {contains: () => false},
+            style: {}, focus() {focused = id;},
+            classList: {
+                active: false, contains() {return this.active;},
+                toggle() {this.active = !this.active; return this.active;}
+            },
             addEventListener() {}, setAttribute() {}, removeAttribute() {}, querySelector() {return {};}
         };
     }
@@ -61,7 +67,7 @@ test('the console connects, shows frames, pauses with Esc and blocks its shortcu
             getElementById(id) { assert.ok(nodes[id], id); return nodes[id]; },
             addEventListener(name, callback) {listeners[name] = callback;}
         },
-        io: () => ({on(name, handler) {handlers[name] = handler;}}),
+        io: () => ({on(name, handler) {handlers[name] = handler;}, connect() {reconnects++;}}),
         fetch: async (url, args) => {
             if (args?.method === 'POST') posts.push(url);
             return {json: async () => ({success:false})};
@@ -72,11 +78,17 @@ test('the console connects, shows frames, pauses with Esc and blocks its shortcu
     for (const file of ['controller.js', 'settings_writer.js', 'app.js']) {
         vm.runInContext(source(file), sandbox, {filename:file});
     }
-    handlers.connect();
     const controls = {running:true, keyboard_enabled:true, mouse_enabled:false,
         keyboard_available:true, mouse_available:true, profile:{pinch:'right'}};
+    // The server may send control_status before the local connect callback.
     handlers.control_status(controls);
+    handlers.connect();
+    assert.equal(nodes.btnCamera.disabled, false);
     assert.equal(nodes.btnKeyboard.textContent, '停用键盘');
+    sandbox.toggleSettings();
+    assert.equal(focused, 'closeSettings');
+    sandbox.toggleSettings();
+    assert.equal(focused, 'openSettings');
     handlers.video_frame({controls, image:'test', gesture:{pose:'pinch', type:'shortcut', shortcut:'right', fired:true}});
     assert.equal(nodes.lastEvent.textContent, '已执行 · RIGHT');
     listeners.keydown({key:'c', ctrlKey:true});
@@ -93,4 +105,20 @@ test('the console connects, shows frames, pauses with Esc and blocks its shortcu
     assert.equal(nodes.btnKeyboard.textContent, '启用键盘');
     handlers.disconnect();
     assert.ok(nodes.videoCanvas.hidden && nodes.btnKeyboard.disabled);
+    assert.equal(nodes.reconnect.hidden, false);
+    nodes.reconnect.onclick();
+    assert.equal(reconnects, 1);
+    handlers.connect();
+    handlers.control_status(paused);
+    assert.equal(nodes.loading.style.display, 'none');
+    assert.equal(nodes.btnCamera.disabled, false);
+});
+
+test('both controller pages use adaptive styles and retain keyboard focus indicators', () => {
+    for (const text of [source('index.html') + source('controller.css'), source('gesture_config.html')]) {
+        assert.doesNotMatch(text, /<svg\b|border-left\s*:|<canvas\b/i);
+        assert.match(text, /prefers-color-scheme:\s*dark/);
+        assert.match(text, /prefers-reduced-motion:\s*reduce/);
+        assert.match(text, /:focus-visible/);
+    }
 });

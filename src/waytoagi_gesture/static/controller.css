@@ -1,56 +1,127 @@
-[hidden] { display:none !important }
-:root { --glass-bg:rgba(13,25,42,.75); --glass-border:rgba(199,222,255,.2); color-scheme:dark }
-#app { background:radial-gradient(ellipse at 50% 20%,#183852,#0a1729 55%,#08111e); isolation:isolate }
-#videoCanvas { object-fit:contain; background:#09111b }
-#app .btn { white-space:nowrap; font-family:inherit; text-decoration:none; font-weight:550; font-size:14px }
-#app .btn:disabled { opacity:.53; cursor:not-allowed; transform:none }
-.btn-primary { background:#3177dc }
-.btn-success { background:#197054 }
-.btn-danger { background:#b83243 }
-.btn:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid #8edfef; outline-offset:2px }
-.control-panel { max-width:96vw; justify-content:center; flex-wrap:wrap; gap:10px; width:max-content }
-#welcome { position:absolute; top:44%; left:50%; transform:translate(-50%,-50%); text-align:center; width:min(600px,92%) }
-#welcome span { font:600 13px monospace; color:#76dbd2; letter-spacing:.08em }
-#welcome h1 { font-size:clamp(27px,5.2vw,55px); margin:17px 0 20px }
-#welcome p { font-size:clamp(14px,2vw,17px); line-height:1.9; color:#c2d2e6 }
-#notice:not(:empty) { position:fixed; z-index:150; top:110px; left:50%; transform:translateX(-50%); max-width:90%; background:#101b2f; border:1px solid #49637c; color:white; padding:10px 16px; border-radius:12px }
-.gesture-hint { display:none }
-.gesture-hint h3 { margin-bottom:6px; font-size:18px }
-#lastEvent:not(:empty) { margin-top:10px; color:#92efe1 }
-.settings-panel { z-index:110; max-height:calc(100dvh - 130px); overflow:auto; max-width:96vw }
-.settings-panel a { color:#9ae5ff }
-#savedState { margin:10px 0; font-size:14px }
-#profileDialog { margin:auto; width:min(625px,95vw); border:1px solid #3d5068; border-radius:20px; color:#eef6ff; background:#101c2e }
-#profileDialog::backdrop { background:rgba(2,9,19,.74) }
-#profileForm { display:grid; grid-template-rows:auto 1fr auto; max-height:87dvh }
-#profileForm header, #profileForm footer, .preset, #thresholdRows label { display:flex; align-items:center; justify-content:space-between; gap:12px }
-#profileForm header, #profileForm footer { padding:16px 22px; background:#1a2b40 }
-#profileForm h2 { font-size:20px }
-#profileForm p { font-size:14px; color:#bed2eb; line-height:1.6 }
-#profileForm .editor { padding:15px 22px; overflow-y:auto }
-#profileForm .editor p { margin:12px 0 }
-#profileForm input, #profileForm select, #closeProfile { color:inherit; background:#20364e; padding:8px; border-radius:7px; border:1px solid #435d78; font:inherit; min-width:0 }
-#profileForm input[type="number"] { width:92px }
-#closeProfile, #profileForm summary { cursor:pointer }
-#profileForm summary { padding:14px 0; color:#99e2ff }
-.binding, #thresholdRows label { padding:7px 0; border-top:1px solid #293e56; font-size:14px }
-.binding { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; align-items:center }
-#profileForm .btn { flex-shrink:0 }
-@media (max-width:800px), (max-height:530px) {
-    .header, .control-panel { padding:10px; gap:6px }
-    .header-actions { gap:5px }
-    #app .btn { font-size:13px; padding:10px }
-    .logo { font-size:15px; gap:4px }
-    .logo-icon, .status-panel { display:none }
-    .control-panel { bottom:10px; flex-direction:row }
-    .gesture-hint { top:70px; left:12px; padding:12px }
-    .settings-panel { top:67px; left:auto; right:10px }
-    #notice:not(:empty) { top:75px; width:max-content }
-    #profileForm .editor, #profileForm header, #profileForm footer { padding:12px }
-    .binding { grid-template-columns:1fr 1fr; gap:6px }
-    .binding input { grid-column:1/-1 }
+:root {
+  color-scheme: light dark;
+  --serif: "Anthropic Serif Web Text Light", Georgia, "Source Han Serif CN", "Songti SC", STSong, "华文宋体", serif;
+  --bg: #f4f6f5;
+  --paper: #fff;
+  --line: #d3ded9;
+  --ink: #162e2e;
+  --soft: #4c635e;
+  --accent: #006957;
+  --fill: #e2f1eb;
+  --danger: #a1313d;
+  --focus: #135fb3;
+  --on-action: #fff;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.55 var(--serif);
 }
-@media (max-width:420px) {
-    #welcome { top:39% }
-    .logo { max-width:108px }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111b1e;
+    --paper: #19282b;
+    --line: #405255;
+    --ink: #f2f7f5;
+    --soft: #b9ccc6;
+    --accent: #84e4ca;
+    --fill: #253e3c;
+    --danger: #ffafb7;
+    --focus: #93cdff;
+    --on-action: #0f1f21;
+  }
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, dl, dd { margin: 0 }
+[hidden], #notice:empty, #savedState:empty { display: none !important }
+h1 { font-size: clamp(1.28rem, 3.2vw, 1.8rem); font-weight: 600 }
+h1 span, dt, #mirrorState, #gestureAction, #savedState, #profileNote { color: var(--soft) }
+h2 { font-size: 1.19rem; font-weight: 600 }
+h3 { font-size: 1.03rem }
+a, summary, #lastEvent, dd.active { color: var(--accent) }
+button, input, select { font: inherit; color: inherit; accent-color: var(--accent) }
+button, select, input[type=number], input[type=text], .binding input {
+  min-height: 40px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--paper); padding: 7px 12px; min-width: 0;
+}
+button, summary, select { cursor: pointer }
+button:hover:not(:disabled) { background: var(--fill); color: var(--ink) }
+button:disabled { color: var(--soft); background: var(--bg); cursor: not-allowed }
+.btn-primary { background: var(--accent); color: var(--on-action); border-color: transparent }
+.btn-danger { background: var(--danger); color: var(--on-action); border-color: transparent }
+.btn-success, [aria-expanded=true] { background: var(--fill); color: var(--accent) }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px }
+#app { width: min(1130px, 100% - 48px); margin: 0 auto 32px }
+.header, .header-actions, .control-panel, .panel-head, dl > div, #profileForm header,
+#profileForm footer, .preset, #thresholdRows label {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+}
+.header { padding: 24px 0 }
+.loading, #notice { padding: 12px 16px; margin-bottom: 14px; background: var(--fill); border-radius: 10px; overflow-wrap: anywhere }
+.loading p { display: inline-block; margin-right: 12px }
+.workspace { display: grid; grid-template-columns: minmax(0,1fr) minmax(255px,27%); gap: 18px; align-items: start }
+.glass, #profileDialog { min-width: 0; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; padding: 20px }
+@supports (backdrop-filter: blur(10px)) {
+  .glass { background: color-mix(in srgb, var(--paper) 93%, transparent); backdrop-filter: blur(10px) }
+}
+.stage { margin: 18px 0; background: var(--bg); border-radius: 11px; overflow: hidden }
+#welcome { text-align: center; padding: clamp(34px,9vh,84px) 12px; color: var(--soft) }
+#videoCanvas { display: block; width: 100%; max-height: 65dvh; object-fit: contain; background: #0b1517 }
+.control-panel { justify-content: flex-start; gap: 8px }
+.side { display: grid; min-width: 0; gap: 16px }
+dl { margin-top: 12px }
+dl > div { padding: 7px 0 }
+dd, .setting-item span { font-variant-numeric: tabular-nums }
+.gesture-hint { display: none; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 15px; overflow-wrap: anywhere }
+#lastEvent { font-size: .9rem; min-height: 1.5em }
+.settings-panel { display: none }
+.settings-panel.active { display: block }
+.setting-item { margin: 14px 0 }
+.setting-item label { display: flex; justify-content: space-between }
+.setting-item input { width: 100%; margin: 0; height: 32px }
+#savedState, #profileNote { font-size: .9rem; overflow-wrap: anywhere }
+#savedState { margin: 10px 0 }
+#profileDialog { margin: auto; width: min(650px,96vw); max-width: 96vw; max-height: 95dvh; padding: 0 }
+#profileDialog::backdrop { background: rgb(8 17 21 / 60%) }
+#profileForm { display: grid; grid-template-rows: auto minmax(0,1fr) auto; max-height: 91dvh }
+#profileForm header, #profileForm footer { padding: 13px 20px; background: var(--bg) }
+#profileForm .editor { min-height: 0; padding: 14px 20px; overflow: auto }
+#profileForm input[type=number] { width: 100px }
+#profileForm summary { padding: 12px 0 }
+#profileNote { flex: 1 1 150px }
+.preset { margin-bottom: 10px }
+.binding, #thresholdRows label { padding: 7px 0; border-top: 1px solid var(--line); font-size: .93rem }
+.binding { display: grid; grid-template-columns: 1.15fr 1fr 1.2fr; gap: 10px; align-items: center }
+.binding input { font: .9rem Menlo, monospace }
+@media (max-width: 780px) {
+  #app { width: calc(100% - 24px) }
+  .header { padding: 14px 0 }
+  .workspace { grid-template-columns: minmax(0,1fr); gap: 12px }
+  .glass { padding: 15px }
+  .side { gap: 12px }
+  .settings-panel { grid-row: 1 }
+  dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 20px }
+  button { min-height: 44px }
+}
+@media (max-width: 520px) {
+  .header-actions { width: 100% }
+  .control-panel button, .header-actions button { flex: 1 1 40%; padding-inline: 6px }
+  dl { gap: 2px 15px; font-size: .91rem }
+  dl > div { gap: 3px }
+  .binding { grid-template-columns: 1fr 1fr; gap: 6px }
+  .binding input { grid-column: 1/-1 }
+  #profileForm header, #profileForm .editor, #profileForm footer { padding: 12px }
+}
+@media (max-height: 450px) {
+  #profileForm header, #profileForm footer { padding-block: 6px }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --line: currentColor; --soft: var(--ink) }
+  .glass { background: var(--paper); backdrop-filter: none }
+}
+@media (forced-colors: active) {
+  button, input, select, textarea { border: 1px solid ButtonText }
+  :focus-visible { outline-color: Highlight }
+  [aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -4px }
 }
